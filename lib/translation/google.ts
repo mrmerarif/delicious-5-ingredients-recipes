@@ -1,4 +1,12 @@
 
+/**
+ * Delicious 5 Ingredients Recipes
+ * Google Cloud Translation provider.
+ *
+ * Server-side translation with persistent
+ * daily and monthly usage protection.
+ */
+
 import "server-only";
 
 import type {
@@ -6,6 +14,10 @@ import type {
   TranslationRequest,
   TranslationResult,
 } from "./types";
+
+import {
+  reserveTranslationUsage,
+} from "./usage";
 
 const GOOGLE_TRANSLATE_ENDPOINT =
   "https://translation.googleapis.com/language/translate/v2";
@@ -32,9 +44,9 @@ function decodeHtmlEntities(text: string): string {
   return text
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/g, "'")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">");
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 }
 
 export const googleTranslationProvider: TranslationProvider = {
@@ -43,14 +55,25 @@ export const googleTranslationProvider: TranslationProvider = {
   async translate(
     request: TranslationRequest
   ): Promise<TranslationResult> {
-    const { texts, sourceLocale, targetLocale } = request;
+    const {
+      texts,
+      sourceLocale,
+      targetLocale,
+    } = request;
 
-    if (texts.length === 0) {
+    // No translation is necessary.
+
+    if (
+      texts.length === 0 ||
+      sourceLocale === targetLocale
+    ) {
       return {
-        texts: [],
+        texts: [...texts],
         provider: "google",
       };
     }
+
+    // Validate the request.
 
     if (texts.length > MAX_TEXTS_PER_REQUEST) {
       throw new Error(
@@ -58,23 +81,38 @@ export const googleTranslationProvider: TranslationProvider = {
       );
     }
 
-    if (
-      countCharacters(texts) >
-      MAX_CHARACTERS_PER_REQUEST
-    ) {
-      throw new Error(
-        "Translation request exceeds the character limit."
-      );
-    }
+    const characters = countCharacters(texts);
 
-    if (sourceLocale === targetLocale) {
+    if (characters === 0) {
       return {
         texts: [...texts],
         provider: "google",
       };
     }
 
-    const apiKey = process.env.GOOGLE_TRANSLATE_API_KEY;
+    if (
+      characters > MAX_CHARACTERS_PER_REQUEST
+    ) {
+      throw new Error(
+        "Translation request exceeds the character limit."
+      );
+    }
+
+    // Global translation switch.
+
+    if (
+      process.env.ENABLE_AUTOMATIC_RECIPE_TRANSLATION !==
+      "true"
+    ) {
+      throw new Error(
+        "Automatic translation is disabled."
+      );
+    }
+
+    // Verify server-side credentials.
+
+    const apiKey =
+      process.env.GOOGLE_TRANSLATE_API_KEY;
 
     if (!apiKey) {
       throw new Error(
@@ -82,21 +120,42 @@ export const googleTranslationProvider: TranslationProvider = {
       );
     }
 
-    const response = await fetch(GOOGLE_TRANSLATE_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        q: texts,
-        source: sourceLocale,
-        target: targetLocale,
-        format: "text",
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000),
-    });
+    // Reserve characters before contacting Google.
+    // If Supabase is unavailable, translation stops.
+
+    const allowed =
+      await reserveTranslationUsage(characters);
+
+    if (!allowed) {
+      throw new Error(
+        "Translation usage limit reached or usage protection unavailable."
+      );
+    }
+
+    // Send the authorized translation request.
+
+    const response = await fetch(
+      GOOGLE_TRANSLATE_ENDPOINT,
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+          "X-goog-api-key": apiKey,
+        },
+
+        body: JSON.stringify({
+          q: texts,
+          source: sourceLocale,
+          target: targetLocale,
+          format: "text",
+        }),
+
+        cache: "no-store",
+
+        signal: AbortSignal.timeout(15000),
+      }
+    );
 
     if (!response.ok) {
       throw new Error(
@@ -107,10 +166,13 @@ export const googleTranslationProvider: TranslationProvider = {
     const data =
       (await response.json()) as GoogleTranslationResponse;
 
-    const translatedTexts = data.data?.translations?.map(
-      (translation) =>
-        decodeHtmlEntities(translation.translatedText)
-    );
+    const translatedTexts =
+      data.data?.translations?.map(
+        (translation) =>
+          decodeHtmlEntities(
+            translation.translatedText
+          )
+      );
 
     if (
       !translatedTexts ||
