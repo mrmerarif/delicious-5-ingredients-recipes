@@ -1,7 +1,7 @@
 import "server-only";
 import { normalizeIngredient, type RecipeSummary } from "./searchByIngredient";
 
-type Meal = { idMeal: string; strMeal: string; strMealThumb?: string };
+type Meal = { idMeal: string; strMeal: string; strMealThumb?: string; strCategory?: string };
 const base = (process.env.RECIPE_API_BASE_URL ?? "https://www.themealdb.com/api/json/v1/1").replace(/\/$/, "");
 
 async function meals<T>(endpoint: string, key: string, value: string): Promise<T[]> {
@@ -28,28 +28,89 @@ export async function getCategories() {
 
 export const maxIngredients = 5;
 
-export async function findRecipes(query: string, ingredients: string[], category: string): Promise<RecipeSummary[]> {
-  const requests = ingredients.map((ingredient) => meals<Meal>("filter", "i", normalizeIngredient(ingredient)));
-  if (query) requests.unshift(meals<Meal>("search", "s", query));
-  if (category) requests.push(meals<Meal>("filter", "c", category));
+function summarize(meal: Meal): RecipeSummary {
+  return { id: meal.idMeal, title: meal.strMeal, image: meal.strMealThumb ?? "", source: "themealdb" };
+}
 
-  let matches: Meal[];
-  if (requests.length) {
-    const [first, ...rest] = await Promise.all(requests);
-    const ids = rest.map((list) => new Set(list.map((meal) => meal.idMeal)));
-    matches = first.filter((meal) => ids.every((set) => set.has(meal.idMeal)));
-  } else {
+export async function lookupRecipeSummary(id: string) {
+  const [meal] = await meals<Meal>("lookup", "i", id);
+  return meal ? summarize(meal) : null;
+}
+
+export async function rankSearch(query: string, ingredients: string[], category: string, minimum = 0) {
+  if (!query && !ingredients.length && !category) {
     const defaults = await Promise.allSettled(
       ["52772", "52771", "52977", "52854", "52874", "53013"].map((id) => meals<Meal>("lookup", "i", id)),
     );
-    matches = defaults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+    const matches = defaults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
     if (!matches.length) throw new Error("Default recipes unavailable");
+    return { exact: matches.map(summarize), related: [] };
   }
 
-  return [...new Map(matches.map((meal) => [meal.idMeal, meal])).values()].map((meal) => ({
-    id: meal.idMeal,
-    title: meal.strMeal,
-    image: meal.strMealThumb ?? "",
-    source: "themealdb",
-  }));
+  const [names, categories, ...ingredientLists] = await Promise.all([
+    query ? meals<Meal>("search", "s", query) : [],
+    category ? meals<Meal>("filter", "c", category) : [],
+    ...ingredients.map((ingredient) => meals<Meal>("filter", "i", normalizeIngredient(ingredient))),
+  ]);
+  const nameIds = new Set(names.map((meal) => meal.idMeal));
+  const categoryIds = new Set(categories.map((meal) => meal.idMeal));
+  const ingredientIds = ingredientLists.map((list) => new Set(list.map((meal) => meal.idMeal)));
+  const candidates = new Map<string, Meal>();
+  for (const list of [names, ...ingredientLists, categories]) {
+    for (const meal of list) if (!candidates.has(meal.idMeal)) candidates.set(meal.idMeal, meal);
+  }
+
+  const exact: RecipeSummary[] = [];
+  const alternatives: {
+    recipe: RecipeSummary;
+    nameMatched: boolean;
+    matchedIngredients: number;
+    sharedCategory?: string;
+  }[] = [];
+  for (const meal of candidates.values()) {
+    if (category && !categoryIds.has(meal.idMeal)) continue;
+    const nameMatched = nameIds.has(meal.idMeal);
+    const matchedIngredients = ingredientIds.filter((ids) => ids.has(meal.idMeal)).length;
+    if ((!query || nameMatched) && matchedIngredients === ingredients.length) {
+      exact.push(summarize(meal));
+    } else if (minimum > 0) {
+      alternatives.push({ recipe: summarize(meal), nameMatched, matchedIngredients });
+    }
+  }
+
+  const slots = Math.max(0, minimum - exact.length);
+  if (!category && alternatives.length < slots && exact.length) {
+    // A single ingredient list cannot supply partial matches by itself.
+    // Use the categories of up to two exact matches to find additional ideas.
+    const details = await Promise.all(
+      exact.slice(0, 2).map(async ({ id }) => {
+        const knownCategory = candidates.get(id)?.strCategory;
+        if (knownCategory) return knownCategory;
+        const [meal] = await meals<Meal>("lookup", "i", id).catch(() => []);
+        return meal?.strCategory;
+      }),
+    );
+    const sharedCategories = [...new Set(details.filter((value): value is string => Boolean(value?.trim())))];
+    const suggestions = await Promise.all(sharedCategories.map(async (sharedCategory) => ({
+      sharedCategory,
+      recipes: await meals<Meal>("filter", "c", sharedCategory).catch(() => []),
+    })));
+    for (const { sharedCategory, recipes } of suggestions) {
+      for (const meal of recipes) {
+        if (alternatives.length >= slots) break;
+        if (candidates.has(meal.idMeal)) continue;
+        candidates.set(meal.idMeal, meal);
+        alternatives.push({ recipe: summarize(meal), nameMatched: false, matchedIngredients: 0, sharedCategory });
+      }
+    }
+  }
+
+  const related = alternatives
+    .sort((a, b) => Number(b.nameMatched) - Number(a.nameMatched) || b.matchedIngredients - a.matchedIngredients)
+    .slice(0, slots);
+  return { exact, related };
+}
+
+export async function findRecipes(query: string, ingredients: string[], category: string): Promise<RecipeSummary[]> {
+  return (await rankSearch(query, ingredients, category)).exact;
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { lookupRecipeSummary } from "@/lib/recipes/search";
 import { getSupabase } from "@/lib/supabase/server";
 
 const uuidPattern =
@@ -45,20 +46,29 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { error } = await getSupabase()
-      .from("recipe_visits")
-      .insert({
-        event_id: eventId,
-        provider,
-        recipe_id: recipeId,
-      });
+    const supabase = getSupabase();
+    const visit = { event_id: eventId, provider, recipe_id: recipeId };
+    let { error } = await supabase.from("recipe_visits").insert(visit);
+
+    if (error?.code === "23503" && provider === "themealdb" && /^\d+$/.test(recipeId)) {
+      const recipe = await lookupRecipeSummary(recipeId);
+      if (recipe?.id === recipeId) {
+        const { error: registrationError } = await supabase.from("recipe_catalog").upsert(
+          { provider, recipe_id: recipeId },
+          { onConflict: "provider,recipe_id", ignoreDuplicates: true },
+        );
+        if (registrationError) throw registrationError;
+
+        ({ error } = await supabase.from("recipe_visits").insert(visit));
+      }
+    }
 
     // The same event was already recorded. Do not count it twice.
     if (error?.code === "23505") {
       return new Response(null, { status: 204 });
     }
 
-    // The recipe must exist in our catalog before recording visits.
+    // Only existing or verified recipes can be tracked.
     if (error?.code === "23503") {
       return NextResponse.json(
         { error: "Unknown recipe" },

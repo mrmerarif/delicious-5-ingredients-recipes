@@ -1,5 +1,33 @@
 # delicious-5-ingredients-recipes
 CSE 499 Senior Project – A recipe search website that helps users discover meals using one or more ingredients.
+
+## Recipe search coverage
+
+TheMealDB v1 provides separate name, single-ingredient, and category searches.
+The app intersects the returned recipe IDs for exact matches. Native
+multi-ingredient filtering requires supporter access. The v1 results depend on
+the provider's catalog, ingredient labels, and returned lists. The app does not
+infer that Rice matches every rice variety, and an empty intersection does not
+prove that no such recipe exists.
+
+For example, TheMealDB's Rice filter includes Arroz con Leche Recipe (53522).
+With Dessert selected, that recipe can only count as exact if its ID also appears
+in the Dessert filter response. To investigate a missing recipe, compare
+`filter.php?i=rice` with `filter.php?c=Dessert`, then check the recipe's
+category and ingredient labels using `lookup.php?i=<id>`.
+
+When a filtered search returns fewer than five exact matches, the app uses the
+same API results to offer similar recipes. These keep the selected category,
+rank name matches first and then by ingredient overlap, and state which filters
+were relaxed. If no category was selected and these suggestions leave gaps,
+the app uses the categories of up to two exact matches to suggest more recipes.
+Remaining slots use the site's Supabase visit rankings when
+available. Suggestions exclude duplicates, and five results are a target.
+Failed API requests show a search error separately from a successful search
+with no exact matches.
+
+[TheMealDB API guide](https://www.themealdb.com/docs_api_guide.php)
+
 ## Favorite Quote
 
 "Great things are done by a series of small things brought together."
