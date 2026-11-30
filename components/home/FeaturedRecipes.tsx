@@ -1,7 +1,8 @@
-
 import Link from "next/link";
 
 import RecipeCard from "../recipes/RecipeCard";
+
+import { getLocalizedRecipe } from "../../lib/recipes/getLocalizedRecipe";
 
 import type { Recipe } from "../../types/recipe";
 import type { Locale } from "../../lib/i18n/config";
@@ -12,123 +13,46 @@ interface FeaturedRecipesProps {
   dictionary: Dictionary;
 }
 
-interface SampleRecipe {
-  id: string;
-  imageUrl: string;
-  category: Recipe["category"];
-  names: Record<Locale, string>;
-  descriptions: Record<Locale, string>;
-}
+/**
+ * Curated Mediterranean-inspired featured recipes.
+ *
+ * Keep the same recipe IDs and display order
+ * across English, Spanish and Brazilian Portuguese.
+ */
+const FEATURED_RECIPE_IDS = [
+  "53011", // Chicken Quinoa Greek Salad
+  "52777", // Mediterranean Pasta Salad
+  "53008", // Stuffed Lamb Tomatoes
+  "53058", // Croatian Bean Stew
+  "52839", // Chilli Prawn Linguine
+  "53255", // Grilled Aubergines with Chickpeas
+] as const;
 
-const sampleRecipes: SampleRecipe[] = [
-  {
-    id: "sample-grilled-chicken",
-    imageUrl: "/images/recipe-grilled-chicken.webp",
-    category: "dinner",
-    names: {
-      en: "Mediterranean Grilled Chicken",
-      es: "Pollo a la parrilla mediterráneo",
-      "pt-BR": "Frango grelhado mediterrâneo",
-    },
-    descriptions: {
-      en: "A colorful Mediterranean-inspired chicken dish.",
-      es: "Un colorido plato de pollo de inspiración mediterránea.",
-      "pt-BR": "Um prato colorido de frango inspirado no Mediterrâneo.",
-    },
-  },
-  {
-    id: "sample-tomato-pasta",
-    imageUrl: "/images/recipe-tomato-pasta.webp",
-    category: "dinner",
-    names: {
-      en: "Italian Tomato Pasta",
-      es: "Pasta italiana con tomate",
-      "pt-BR": "Macarrão italiano com tomate",
-    },
-    descriptions: {
-      en: "A comforting pasta dish with tomato and basil.",
-      es: "Una deliciosa pasta con tomate y albahaca.",
-      "pt-BR": "Uma deliciosa massa com tomate e manjericão.",
-    },
-  },
-  {
-    id: "sample-greek-salad",
-    imageUrl: "/images/recipe-greek-salad.webp",
-    category: "lunch",
-    names: {
-      en: "Fresh Greek Salad",
-      es: "Ensalada griega fresca",
-      "pt-BR": "Salada grega fresca",
-    },
-    descriptions: {
-      en: "Fresh vegetables inspired by Mediterranean flavors.",
-      es: "Verduras frescas con sabores mediterráneos.",
-      "pt-BR": "Vegetais frescos com sabores mediterrâneos.",
-    },
-  },
-  {
-    id: "sample-bean-stew",
-    imageUrl: "/images/recipe-bean-stew.webp",
-    category: "dinner",
-    names: {
-      en: "Rustic Mediterranean Bean Stew",
-      es: "Guiso mediterráneo de frijoles",
-      "pt-BR": "Ensopado mediterrâneo de feijão",
-    },
-    descriptions: {
-      en: "A hearty bean dish inspired by home cooking.",
-      es: "Un reconfortante guiso de frijoles casero.",
-      "pt-BR": "Um ensopado de feijão inspirado na comida caseira.",
-    },
-  },
-  {
-    id: "sample-shrimp-pasta",
-    imageUrl: "/images/recipe-shrimp-pasta.webp",
-    category: "dinner",
-    names: {
-      en: "Mediterranean Shrimp Pasta",
-      es: "Pasta mediterránea con camarones",
-      "pt-BR": "Macarrão mediterrâneo com camarão",
-    },
-    descriptions: {
-      en: "A Mediterranean-inspired seafood pasta.",
-      es: "Una pasta con mariscos de inspiración mediterránea.",
-      "pt-BR": "Uma massa com frutos do mar inspirada no Mediterrâneo.",
-    },
-  },
-  {
-    id: "sample-caprese-salad",
-    imageUrl: "/images/recipe-caprese-salad.webp",
-    category: "lunch",
-    names: {
-      en: "Classic Caprese Salad",
-      es: "Ensalada caprese clásica",
-      "pt-BR": "Salada caprese clássica",
-    },
-    descriptions: {
-      en: "A fresh Italian-inspired tomato and mozzarella salad.",
-      es: "Una ensalada italiana fresca de tomate y mozzarella.",
-      "pt-BR": "Uma salada italiana fresca de tomate e muçarela.",
-    },
-  },
-];
-
-export default function FeaturedRecipes({
+export default async function FeaturedRecipes({
   locale,
   dictionary,
 }: FeaturedRecipesProps) {
-  const recipes: Recipe[] = sampleRecipes.map((item) => ({
-    id: item.id,
-    source: "api",
-    title: item.names[locale],
-    description: item.descriptions[locale],
-    imageUrl: item.imageUrl,
-    imageAlt: item.names[locale],
-    ingredients: [],
-    instructions: [],
-    category: item.category,
-    isFeatured: true,
-  }));
+  const results = await Promise.allSettled(
+    FEATURED_RECIPE_IDS.map((id) =>
+      getLocalizedRecipe(id, locale)
+    )
+  );
+
+  const recipes: Recipe[] = results.flatMap((result) => {
+    if (
+      result.status !== "fulfilled" ||
+      !result.value
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        ...result.value,
+        isFeatured: true,
+      },
+    ];
+  });
 
   return (
     <section
@@ -159,16 +83,25 @@ export default function FeaturedRecipes({
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {recipes.map((recipe) => (
-            <RecipeCard
-              key={recipe.id}
-              recipe={recipe}
-              locale={locale}
-              dictionary={dictionary}
-            />
-          ))}
-        </div>
+        {recipes.length > 0 ? (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {recipes.map((recipe) => (
+              <RecipeCard
+                key={recipe.id}
+                recipe={recipe}
+                locale={locale}
+                dictionary={dictionary}
+              />
+            ))}
+          </div>
+        ) : (
+          <div
+            role="status"
+            className="rounded-xl border border-[var(--border-color)] bg-[var(--surface)] p-8 text-center text-[var(--text-muted)]"
+          >
+            {dictionary.search.error}
+          </div>
+        )}
       </div>
     </section>
   );
