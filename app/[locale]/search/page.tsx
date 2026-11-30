@@ -9,6 +9,7 @@ import Footer from "@/components/layout/Footer";
 
 import RecipeSearchForm from
   "@/components/recipes/RecipeSearchForm";
+import PantrySearch from "@/components/recipes/PantrySearch";
 
 import AdvertisementPlaceholder from
   "@/components/shared/AdvertisementPlaceholder";
@@ -196,6 +197,9 @@ async function SearchContent({
 
       {/* Search filters and advertising placement */}
       <div className="min-w-0 space-y-6">
+        <Suspense>
+          <PantrySearch locale={locale} />
+        </Suspense>
         <RecipeSearchForm
           key={searchKey}
           path={path}
