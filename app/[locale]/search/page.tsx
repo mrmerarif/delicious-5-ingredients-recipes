@@ -232,9 +232,9 @@ async function SearchContent({
           text={text}
         />
 
-        <AdvertisementPlaceholder
-          locale={locale}
-        />
+        <div className="hidden lg:block">
+          <AdvertisementPlaceholder locale={locale} />
+        </div>
       </div>
 
       {/* Recipe search results */}
@@ -301,6 +301,14 @@ async function RecipeResults({
 
   return (
     <div className="space-y-6">
+      {(query || ingredients.length > 0 || category) && exact.length > 0 && (
+        <p role="status" className="text-sm text-[var(--text-muted)]">
+          {new Intl.NumberFormat(locale).format(exact.length)}{" "}
+          {locale === "en" ? (exact.length === 1 ? "exact match" : "exact matches")
+            : locale === "es" ? (exact.length === 1 ? "coincidencia exacta" : "coincidencias exactas")
+            : exact.length === 1 ? "resultado exato" : "resultados exatos"}
+        </p>
+      )}
       {exact.length ? <RecipeList locale={locale} recipes={exact} /> : <p role="status">{text.empty}</p>}
       {related.length > 0 && (
         <section aria-labelledby="similar-recipes" className="space-y-3">

@@ -193,14 +193,16 @@ async function RecipeDetailsContent({
   );
 }
 
-function RecipeDetailsLoading() {
+async function RecipeDetailsLoading({ params }: RecipeDetailsPageProps) {
+  const { locale } = await params;
+  const labels = { en: "Loading recipe…", es: "Cargando receta…", "pt-BR": "Carregando receita…" };
   return (
     <main className="flex min-h-screen flex-1 items-center justify-center px-6">
       <p
         role="status"
         className="text-lg text-[var(--text-muted)]"
       >
-        Loading...
+        {isValidLocale(locale) ? labels[locale] : labels.en}
       </p>
     </main>
   );
@@ -211,7 +213,7 @@ export default function RecipeDetailsPage({
 }: RecipeDetailsPageProps) {
   return (
     <Suspense
-      fallback={<RecipeDetailsLoading />}
+      fallback={<Suspense><RecipeDetailsLoading params={params} /></Suspense>}
     >
       <RecipeDetailsContent params={params} />
     </Suspense>

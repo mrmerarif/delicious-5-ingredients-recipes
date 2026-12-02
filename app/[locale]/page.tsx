@@ -1,6 +1,7 @@
 
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import LocalizedLoading from "@/components/layout/LocalizedLoading";
 
 import Header from "../../components/layout/Header";
 import Footer from "../../components/layout/Footer";
@@ -9,10 +10,7 @@ import HeroSection from "../../components/home/HeroSection";
 import FeaturedRecipes from "../../components/home/FeaturedRecipes";
 import KitchenEssentialsCarousel from "../../components/home/KitchenEssentialsCarousel";
 
-import {
-  isValidLocale,
-  locales,
-} from "../../lib/i18n/config";
+import { isValidLocale } from "../../lib/i18n/config";
 
 import { getDictionary } from "../../lib/i18n/dictionaries";
 
@@ -20,12 +18,6 @@ interface HomePageProps {
   params: Promise<{
     locale: string;
   }>;
-}
-
-export function generateStaticParams() {
-  return locales.map((locale) => ({
-    locale,
-  }));
 }
 
 async function LocalizedHome({
@@ -74,21 +66,11 @@ async function LocalizedHome({
   );
 }
 
-function HomeLoading() {
-  return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <p className="text-lg text-[var(--text-muted)]">
-        Loading...
-      </p>
-    </main>
-  );
-}
-
 export default function HomePage({
   params,
 }: HomePageProps) {
   return (
-    <Suspense fallback={<HomeLoading />}>
+    <Suspense fallback={<LocalizedLoading params={params} />}>
       <LocalizedHome params={params} />
     </Suspense>
   );

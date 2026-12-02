@@ -85,7 +85,7 @@ export default function LanguageSwitcher({
             href={getLanguagePath(language.code)}
             hrefLang={language.code}
             lang={language.code}
-            aria-label={`Switch to ${language.name}`}
+            aria-label={language.name}
             aria-current={isActive ? "page" : undefined}
             title={language.name}
             className={`inline-flex min-h-10 min-w-11 items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold transition-colors duration-200 ${
