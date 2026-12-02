@@ -15,6 +15,7 @@ import type { Dictionary } from "../../lib/i18n/dictionaries";
 interface RecipeCookingExperienceProps {
   recipe: Recipe;
   dictionary: Dictionary;
+  pantryLabels?: string[];
 }
 
 const COOKING_MODE_EVENT =
@@ -65,6 +66,7 @@ function saveCookingMode(
 export default function RecipeCookingExperience({
   recipe,
   dictionary,
+  pantryLabels,
 }: RecipeCookingExperienceProps) {
   const cookingModeStorageKey =
     getCookingModeStorageKey(recipe);
@@ -179,6 +181,7 @@ export default function RecipeCookingExperience({
           <RecipeIngredients
             recipe={recipe}
             dictionary={dictionary}
+            pantryLabels={pantryLabels}
           />
         </div>
 

@@ -16,6 +16,7 @@ import AdvertisementPlaceholder from
 
 import { isValidLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { categoryLabel, ingredientIdentity, resolveCategory, resolveCatalogIngredient, resolveIngredient } from "@/lib/recipes/vocabulary";
 
 import {
   rankSearch,
@@ -43,10 +44,6 @@ const fallbackCopy = {
     overlap: (matched: number, total: number) => `Corresponde a ${matched} de ${total} ingredientes selecionados`,
   },
 };
-
-import {
-  normalizeIngredient,
-} from "@/lib/recipes/searchByIngredient";
 
 const copy = {
   en: {
@@ -149,7 +146,7 @@ async function SearchContent({
   const params = await searchParams;
 
   const query = first(params.q).slice(0, 100);
-  const category = first(params.category).slice(0, 60);
+  const category = resolveCategory(first(params.category).slice(0, 60));
 
   const inputs = [params.ingredients ?? []]
     .flat()
@@ -161,7 +158,7 @@ async function SearchContent({
     const name = value.trim().slice(0, 100);
 
     if (name) {
-      unique.set(normalizeIngredient(name), name);
+      unique.set(ingredientIdentity(name), name);
     }
 
     if (unique.size === maxIngredients) {
@@ -181,11 +178,7 @@ async function SearchContent({
       : [];
 
   const selected = [...unique].map(
-    ([key, name]) =>
-      ingredientOptions.find(
-        (option) =>
-          normalizeIngredient(option) === key
-      ) ?? name
+    ([, name]) => resolveCatalogIngredient(name, ingredientOptions) ?? resolveIngredient(name)
   );
 
   const options = [
@@ -221,6 +214,7 @@ async function SearchContent({
           <PantrySearch locale={locale} />
         </Suspense>
         <RecipeSearchForm
+          locale={locale}
           key={searchKey}
           path={path}
           query={query}
@@ -314,7 +308,7 @@ async function RecipeResults({
           <RecipeList locale={locale} recipes={related.map(({ recipe, nameMatched, matchedIngredients, sharedCategory }) => ({
             ...recipe,
             note: [
-              sharedCategory ? `${labels.sameCategory}: ${sharedCategory}` : "",
+              sharedCategory ? `${labels.sameCategory}: ${categoryLabel(sharedCategory, locale)}` : "",
               ingredients.length ? labels.overlap(matchedIngredients, ingredients.length) : "",
               query && !nameMatched ? labels.nameMiss : "",
             ].filter(Boolean).join(" · "),

@@ -1,5 +1,6 @@
 export const pantryCopy = {
   en: {
+    onHand: "On hand", missing: "Missing from pantry",
     title: "My pantry", intro: "Keep track of the ingredients you have at home.",
     ingredient: "Find an ingredient", add: "Add", remove: "Remove", empty: "Your pantry is empty.",
     unavailable: "Could not load your pantry. Please try again.", optionsError: "Ingredient choices are temporarily unavailable.",
@@ -8,6 +9,7 @@ export const pantryCopy = {
     search: "Find recipes", groups: ["Proteins", "Produce", "Grains & starches", "Other"],
   },
   es: {
+    onHand: "En tu despensa", missing: "Falta en tu despensa",
     title: "Mi despensa", intro: "Lleva un registro de los ingredientes que tienes en casa.",
     ingredient: "Buscar un ingrediente", add: "Añadir", remove: "Quitar", empty: "Tu despensa está vacía.",
     unavailable: "No se pudo cargar tu despensa. Inténtalo de nuevo.", optionsError: "Las opciones de ingredientes no están disponibles.",
@@ -16,6 +18,7 @@ export const pantryCopy = {
     search: "Buscar recetas", groups: ["Proteínas", "Frutas y verduras", "Cereales y almidones", "Otros"],
   },
   "pt-BR": {
+    onHand: "Na sua despensa", missing: "Falta na sua despensa",
     title: "Minha despensa", intro: "Organize os ingredientes que você tem em casa.",
     ingredient: "Buscar um ingrediente", add: "Adicionar", remove: "Remover", empty: "Sua despensa está vazia.",
     unavailable: "Não foi possível carregar sua despensa. Tente novamente.", optionsError: "As opções de ingredientes estão indisponíveis.",

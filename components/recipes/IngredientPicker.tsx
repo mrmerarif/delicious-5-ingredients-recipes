@@ -2,8 +2,11 @@
 "use client";
 
 import { useState } from "react";
+import { ingredientLabel, ingredientMatches } from "@/lib/recipes/vocabulary";
+import type { Locale } from "@/lib/i18n/config";
 
 interface IngredientPickerProps {
+  locale?: Locale;
   options: string[];
   initial: string[];
   limit: number;
@@ -17,6 +20,7 @@ interface IngredientPickerProps {
 }
 
 export default function IngredientPicker({
+  locale = "en",
   options,
   initial,
   limit,
@@ -43,9 +47,7 @@ export default function IngredientPicker({
   const visible = [
     ...new Set([...options, ...selected]),
   ].filter((option) =>
-    option
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase())
+    ingredientMatches(option, filter, locale)
   );
 
   function toggle(option: string) {
@@ -93,7 +95,7 @@ export default function IngredientPicker({
             onClick={() => toggle(option)}
             className="rounded-full bg-[var(--button-accent)] px-3 py-1 text-sm"
           >
-            {option}{" "}
+            {ingredientLabel(option, locale)}{" "}
             <span aria-hidden="true">×</span>
             <span className="sr-only">
               {" "}({label} −)
@@ -136,7 +138,7 @@ export default function IngredientPicker({
               onChange={() => toggle(option)}
             />
 
-            {option}
+            {ingredientLabel(option, locale)}
           </label>
         ))}
       </div>

@@ -11,6 +11,7 @@ import { ingredientGroup, pantryCopy } from "@/lib/pantry/copy";
 import { getPantry } from "@/lib/pantry/inventory";
 import { getIngredients } from "@/lib/recipes/search";
 import { normalizeIngredient } from "@/lib/recipes/searchByIngredient";
+import { ingredientLabel } from "@/lib/recipes/vocabulary";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -43,7 +44,7 @@ async function Inventory({ locale, userId, searchParams }: {
               className="mt-2 block w-full rounded-lg border border-[var(--border-color)] p-3" />
           </label>
           <datalist id="pantry-catalog">
-            {options.map((name) => <option key={name} value={name} />)}
+            {options.map((name) => <option key={name} value={ingredientLabel(name, locale)} label={name} />)}
           </datalist>
           <button className="btn-primary" type="submit">{text.add}</button>
         </form>
@@ -62,9 +63,9 @@ async function Inventory({ locale, userId, searchParams }: {
                     <li key={item.ingredient_key}>
                       <form action={removeIngredient.bind(null, locale)}>
                         <input type="hidden" name="ingredient" value={item.ingredient_key} />
-                        <button type="submit" aria-label={`${text.remove} ${item.ingredient_name}`}
+                        <button type="submit" aria-label={`${text.remove} ${ingredientLabel(item.ingredient_name, locale)}`}
                           className="min-h-10 rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 text-sm hover:border-[var(--brand-accent)]">
-                          {item.ingredient_name} <span aria-hidden="true">×</span>
+                          {ingredientLabel(item.ingredient_name, locale)} <span aria-hidden="true">×</span>
                         </button>
                       </form>
                     </li>

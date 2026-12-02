@@ -75,7 +75,15 @@ export async function getCachedTranslation(
       ...recipe,
       title: cached.title,
       description: cached.description ?? undefined,
-      ingredients: cached.ingredients,
+      ingredients: cached.ingredients.map((ingredient, index) => ({
+        ...ingredient,
+        sourceName: ingredient.sourceName ?? (
+          cached.translation_method === "automatic" &&
+          cached.ingredients.length === recipe.ingredients.length
+            ? recipe.ingredients[index]?.name
+            : undefined
+        ),
+      })),
       instructions: cached.instructions,
       imageAlt: cached.title,
     };

@@ -8,6 +8,7 @@ import MealPlannerContent from "../../../components/meal-planner/MealPlannerCont
 
 import { isValidLocale } from "../../../lib/i18n/config";
 import { getDictionary } from "../../../lib/i18n/dictionaries";
+import { getPantryKeys } from "@/lib/pantry/inventory";
 
 interface MealPlannerPageProps {
   params: Promise<{
@@ -24,7 +25,7 @@ async function MealPlannerPageContent({
     notFound();
   }
 
-  const dictionary = await getDictionary(locale);
+  const [dictionary, pantryKeys] = await Promise.all([getDictionary(locale), getPantryKeys()]);
 
   return (
     <>
@@ -37,7 +38,7 @@ async function MealPlannerPageContent({
         id="main-content"
         className="flex-1 bg-[var(--background)]"
       >
-        <MealPlannerContent locale={locale} />
+        <MealPlannerContent locale={locale} pantryKeys={pantryKeys} />
       </main>
 
       <Footer

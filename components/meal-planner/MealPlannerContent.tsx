@@ -1,5 +1,7 @@
 "use client";
 
+import ShoppingList from "./ShoppingList";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -13,6 +15,7 @@ import {
 } from "../../lib/meal-planner/storage";
 
 interface Props {
+  pantryKeys?: string[];
   locale: string;
 }
 
@@ -121,7 +124,7 @@ function formatDate(date: string, locale: string): string {
   }).format(new Date(year, month - 1, day));
 }
 
-export default function MealPlannerContent({ locale }: Props) {
+export default function MealPlannerContent({ locale, pantryKeys }: Props) {
   const language = locale === "es" || locale === "pt-BR" ? locale : "en";
   const t = translations[language];
   const [meals, setMeals] = useState<PlannedMeal[]>([]);
@@ -163,6 +166,7 @@ export default function MealPlannerContent({ locale }: Props) {
   }
 
   const dates = [...new Set(meals.map((meal) => meal.date))];
+  const recipeIds = meals.map((meal) => meal.recipeId);
 
   return (
     <div className="site-container py-8 lg:py-10">
@@ -214,6 +218,11 @@ export default function MealPlannerContent({ locale }: Props) {
             {t.browse}
           </Link>
         </section>
+      )}
+
+      {loaded && meals.length > 0 && (
+        <ShoppingList key={JSON.stringify([...new Set(recipeIds)].sort())}
+          locale={language} recipeIds={recipeIds} pantryKeys={pantryKeys} />
       )}
 
       {loaded && meals.length > 0 && (

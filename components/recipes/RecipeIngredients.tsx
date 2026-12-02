@@ -13,6 +13,7 @@ import type { Dictionary } from "../../lib/i18n/dictionaries";
 interface RecipeIngredientsProps {
   recipe: Recipe;
   dictionary: Dictionary;
+  pantryLabels?: string[];
 }
 
 const STORAGE_EVENT = "delicious5:ingredients-updated";
@@ -83,6 +84,7 @@ function saveIngredients(
 export default function RecipeIngredients({
   recipe,
   dictionary,
+  pantryLabels,
 }: RecipeIngredientsProps) {
   const storageKey = getStorageKey(recipe);
 
@@ -186,6 +188,11 @@ export default function RecipeIngredients({
                   {formatIngredient(ingredient)}
                 </span>
               </label>
+              {pantryLabels?.[index] && (
+                <span className="mt-1 block pl-7 text-xs font-semibold text-[var(--text-muted)]">
+                  {pantryLabels[index]}
+                </span>
+              )}
             </li>
           );
         })}

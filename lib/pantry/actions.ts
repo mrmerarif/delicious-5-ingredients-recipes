@@ -6,6 +6,7 @@ import { getUserSupabase, requireUser } from "@/lib/auth/session";
 import { getValidLocale } from "@/lib/i18n/config";
 import { getIngredients } from "@/lib/recipes/search";
 import { normalizeIngredient } from "@/lib/recipes/searchByIngredient";
+import { resolveCatalogIngredient } from "@/lib/recipes/vocabulary";
 
 async function mutate(localeInput: string, form: FormData, operation: "add" | "remove") {
   const locale = getValidLocale(localeInput);
@@ -20,10 +21,10 @@ async function mutate(localeInput: string, form: FormData, operation: "add" | "r
     if (!client) throw new Error("Missing pantry session");
 
     if (operation === "add") {
-      const name = (await getIngredients()).find((item) => normalizeIngredient(item) === key);
+      const name = resolveCatalogIngredient(value, await getIngredients());
       if (!name) throw new Error("Unknown ingredient");
       const { error } = await client.from("pantry_ingredients").upsert(
-        { user_id: user.id, ingredient_key: key, ingredient_name: name },
+        { user_id: user.id, ingredient_key: normalizeIngredient(name), ingredient_name: name },
         { onConflict: "user_id,ingredient_key", ignoreDuplicates: true },
       );
       if (error) throw error;
@@ -38,6 +39,8 @@ async function mutate(localeInput: string, form: FormData, operation: "add" | "r
 
   revalidatePath("/[locale]/pantry", "page");
   revalidatePath("/[locale]/search", "page");
+  revalidatePath("/[locale]/recipes/[id]", "page");
+  revalidatePath("/[locale]/meal-planner", "page");
   redirect(path);
 }
 
