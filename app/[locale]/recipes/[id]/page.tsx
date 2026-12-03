@@ -11,6 +11,9 @@ import AddToMealPlanner from "../../../../components/recipes/AddToMealPlanner";
 import SearchAnotherRecipe from "../../../../components/recipes/SearchAnotherRecipe";
 import SuggestedRecipes from "../../../../components/recipes/SuggestedRecipes";
 import RecipeVisitTracker from "../../../../components/recipes/RecipeVisitTracker";
+import { getPantryKeys } from "@/lib/pantry/inventory";
+import { ingredientIdentity } from "@/lib/recipes/vocabulary";
+import { pantryCopy } from "@/lib/pantry/copy";
 
 import {
   getLocalizedPath,
@@ -39,10 +42,11 @@ async function RecipeDetailsContent({
 
   const dictionary = await getDictionary(locale);
 
-  const recipe = await getLocalizedRecipe(
-    id,
-    locale
-  );
+  const [recipe, pantryKeys] = await Promise.all([
+    getLocalizedRecipe(id, locale),
+    getPantryKeys(),
+  ]);
+  const pantry = pantryKeys ? new Set(pantryKeys) : undefined;
 
   const actionClass =
     "inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[var(--fsm-accent)] px-4 py-2 text-center text-sm font-semibold text-[var(--fsm-accent)] transition-colors hover:bg-[var(--surface-muted)]";
@@ -96,6 +100,11 @@ async function RecipeDetailsContent({
               <RecipeDetails
                 recipe={recipe}
                 dictionary={dictionary}
+                pantryLabels={pantry && recipe.ingredients.map((ingredient) =>
+                  pantry.has(ingredientIdentity(ingredient.sourceName ?? ingredient.name))
+                    ? pantryCopy[locale].onHand
+                    : pantryCopy[locale].missing,
+                )}
               />
 
               <Suspense
@@ -184,14 +193,16 @@ async function RecipeDetailsContent({
   );
 }
 
-function RecipeDetailsLoading() {
+async function RecipeDetailsLoading({ params }: RecipeDetailsPageProps) {
+  const { locale } = await params;
+  const labels = { en: "Loading recipe…", es: "Cargando receta…", "pt-BR": "Carregando receita…" };
   return (
     <main className="flex min-h-screen flex-1 items-center justify-center px-6">
       <p
         role="status"
         className="text-lg text-[var(--text-muted)]"
       >
-        Loading...
+        {isValidLocale(locale) ? labels[locale] : labels.en}
       </p>
     </main>
   );
@@ -202,7 +213,7 @@ export default function RecipeDetailsPage({
 }: RecipeDetailsPageProps) {
   return (
     <Suspense
-      fallback={<RecipeDetailsLoading />}
+      fallback={<Suspense><RecipeDetailsLoading params={params} /></Suspense>}
     >
       <RecipeDetailsContent params={params} />
     </Suspense>

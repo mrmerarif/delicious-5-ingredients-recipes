@@ -18,6 +18,8 @@ export type MealCategory =
 
 export interface RecipeIngredient {
   name: string;
+  sourceName?: string;
+  measurement?: string;
   quantity?: number;
   unit?: string;
   originalText?: string;

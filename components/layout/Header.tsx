@@ -22,6 +22,11 @@ export default function Header({
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
+  const labels = {
+    en: { main: "Main navigation", mobile: "Mobile navigation", open: "Open menu", close: "Close menu" },
+    es: { main: "Navegación principal", mobile: "Navegación móvil", open: "Abrir menú", close: "Cerrar menú" },
+    "pt-BR": { main: "Navegação principal", mobile: "Navegação móvel", open: "Abrir menu", close: "Fechar menu" },
+  }[locale];
 
   const navigation = [
     {
@@ -122,7 +127,7 @@ export default function Header({
             {/* Desktop navigation */}
             <nav
               className="hidden items-center gap-2 lg:flex"
-              aria-label="Main navigation"
+              aria-label={labels.main}
             >
               {navigation.map((item) => {
                 const isActive = isActiveRoute(item.href);
@@ -159,7 +164,7 @@ export default function Header({
               onClick={() => setMenuOpen((previous) => !previous)}
               aria-expanded={menuOpen}
               aria-controls="mobile-navigation"
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-label={menuOpen ? labels.close : labels.open}
             >
               <span aria-hidden="true" className="text-2xl">
                 {menuOpen ? "×" : "☰"}
@@ -172,7 +177,7 @@ export default function Header({
         {menuOpen && (
           <nav
             id="mobile-navigation"
-            aria-label="Mobile navigation"
+            aria-label={labels.mobile}
             className="border-t border-white/20 bg-[var(--header-nav-bg)] shadow-lg lg:hidden"
           >
             <div className="site-container flex flex-col gap-1 py-3">

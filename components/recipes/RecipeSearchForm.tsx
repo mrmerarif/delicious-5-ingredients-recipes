@@ -6,6 +6,8 @@ import Form from "next/form";
 import Link from "next/link";
 
 import IngredientPicker from "./IngredientPicker";
+import { categoryLabel } from "@/lib/recipes/vocabulary";
+import type { Locale } from "@/lib/i18n/config";
 
 const STORAGE_KEY =
   "delicious-recipes:search-draft:v1";
@@ -35,6 +37,7 @@ interface SearchFormText {
 }
 
 interface RecipeSearchFormProps {
+  locale: Locale;
   path: string;
   query: string;
   selected: string[];
@@ -60,6 +63,7 @@ function removeSavedDraft() {
 }
 
 export default function RecipeSearchForm({
+  locale,
   path,
   query,
   selected,
@@ -181,6 +185,9 @@ export default function RecipeSearchForm({
     draft.category ||
     draft.ingredientFilter
   );
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterLabel = { en: "Filters", es: "Filtros", "pt-BR": "Filtros" }[locale];
+  const activeFilters = draft.ingredients.length + Number(Boolean(draft.category));
 
   return (
     <Form
@@ -206,7 +213,21 @@ export default function RecipeSearchForm({
         />
       </label>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-primary" type="submit">{text.submit}</button>
+        <button type="button" className="min-h-11 rounded-lg border border-[var(--border-color)] px-3 lg:hidden"
+          aria-expanded={filtersOpen} aria-controls="recipe-optional-filters"
+          onClick={() => setFiltersOpen(!filtersOpen)}>
+          {filterLabel}{activeFilters > 0 ? ` (${activeFilters})` : ""}
+        </button>
+        {(filtered || hasDraft) && (
+          <Link className="inline-flex min-h-11 items-center underline" href={path} onClick={clearDraft}>{text.clear}</Link>
+        )}
+      </div>
+
+      <div id="recipe-optional-filters" className={`${filtersOpen ? "block" : "hidden"} space-y-4 lg:block`}>
       <IngredientPicker
+        locale={locale}
         options={options}
         initial={selected}
         limit={limit}
@@ -253,7 +274,7 @@ export default function RecipeSearchForm({
               key={option}
               value={option}
             >
-              {option}
+              {categoryLabel(option, locale)}
             </option>
           ))}
         </select>
@@ -264,24 +285,6 @@ export default function RecipeSearchForm({
           {text.filtersError}
         </p>
       )}
-
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          className="btn-primary"
-          type="submit"
-        >
-          {text.submit}
-        </button>
-
-        {(filtered || hasDraft) && (
-          <Link
-            className="underline"
-            href={path}
-            onClick={clearDraft}
-          >
-            {text.clear}
-          </Link>
-        )}
       </div>
     </Form>
   );

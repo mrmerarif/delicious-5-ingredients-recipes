@@ -16,6 +16,8 @@ import AdvertisementPlaceholder from
 
 import { isValidLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { categoryLabel, resolveCategory, resolveCatalogIngredient } from "@/lib/recipes/vocabulary";
+import { normalizeIngredient } from "@/lib/recipes/searchByIngredient";
 
 import {
   rankSearch,
@@ -43,10 +45,6 @@ const fallbackCopy = {
     overlap: (matched: number, total: number) => `Corresponde a ${matched} de ${total} ingredientes selecionados`,
   },
 };
-
-import {
-  normalizeIngredient,
-} from "@/lib/recipes/searchByIngredient";
 
 const copy = {
   en: {
@@ -149,25 +147,11 @@ async function SearchContent({
   const params = await searchParams;
 
   const query = first(params.q).slice(0, 100);
-  const category = first(params.category).slice(0, 60);
+  const category = resolveCategory(first(params.category).slice(0, 60));
 
   const inputs = [params.ingredients ?? []]
     .flat()
     .flatMap((value) => value.split(","));
-
-  const unique = new Map<string, string>();
-
-  for (const value of inputs) {
-    const name = value.trim().slice(0, 100);
-
-    if (name) {
-      unique.set(normalizeIngredient(name), name);
-    }
-
-    if (unique.size === maxIngredients) {
-      break;
-    }
-  }
 
   const [ingredients, categories] =
     await Promise.allSettled([
@@ -180,13 +164,15 @@ async function SearchContent({
       ? ingredients.value
       : [];
 
-  const selected = [...unique].map(
-    ([key, name]) =>
-      ingredientOptions.find(
-        (option) =>
-          normalizeIngredient(option) === key
-      ) ?? name
-  );
+  const unique = new Map<string, string>();
+  for (const value of inputs) {
+    const name = value.trim().slice(0, 100);
+    if (!name) continue;
+    const canonical = resolveCatalogIngredient(name, ingredientOptions) ?? name;
+    unique.set(normalizeIngredient(canonical), canonical);
+    if (unique.size === maxIngredients) break;
+  }
+  const selected = [...unique.values()];
 
   const options = [
     ...new Set([
@@ -221,6 +207,7 @@ async function SearchContent({
           <PantrySearch locale={locale} />
         </Suspense>
         <RecipeSearchForm
+          locale={locale}
           key={searchKey}
           path={path}
           query={query}
@@ -238,9 +225,9 @@ async function SearchContent({
           text={text}
         />
 
-        <AdvertisementPlaceholder
-          locale={locale}
-        />
+        <div className="hidden lg:block">
+          <AdvertisementPlaceholder locale={locale} />
+        </div>
       </div>
 
       {/* Recipe search results */}
@@ -307,6 +294,14 @@ async function RecipeResults({
 
   return (
     <div className="space-y-6">
+      {(query || ingredients.length > 0 || category) && exact.length > 0 && (
+        <p role="status" className="text-sm text-[var(--text-muted)]">
+          {new Intl.NumberFormat(locale).format(exact.length)}{" "}
+          {locale === "en" ? (exact.length === 1 ? "exact match" : "exact matches")
+            : locale === "es" ? (exact.length === 1 ? "coincidencia exacta" : "coincidencias exactas")
+            : exact.length === 1 ? "resultado exato" : "resultados exatos"}
+        </p>
+      )}
       {exact.length ? <RecipeList locale={locale} recipes={exact} /> : <p role="status">{text.empty}</p>}
       {related.length > 0 && (
         <section aria-labelledby="similar-recipes" className="space-y-3">
@@ -314,7 +309,7 @@ async function RecipeResults({
           <RecipeList locale={locale} recipes={related.map(({ recipe, nameMatched, matchedIngredients, sharedCategory }) => ({
             ...recipe,
             note: [
-              sharedCategory ? `${labels.sameCategory}: ${sharedCategory}` : "",
+              sharedCategory ? `${labels.sameCategory}: ${categoryLabel(sharedCategory, locale)}` : "",
               ingredients.length ? labels.overlap(matchedIngredients, ingredients.length) : "",
               query && !nameMatched ? labels.nameMiss : "",
             ].filter(Boolean).join(" · "),

@@ -31,7 +31,13 @@ export function createRecipeHash(
   const sourceContent = JSON.stringify({
     title: recipe.title,
     description: recipe.description ?? "",
-    ingredients: recipe.ingredients,
+    // Keep enrichment fields out of existing translation cache keys.
+    ingredients: recipe.ingredients.map(({ name, originalText, quantity, unit }) => ({
+      name,
+      originalText,
+      quantity,
+      unit,
+    })),
     instructions: recipe.instructions,
   });
 
