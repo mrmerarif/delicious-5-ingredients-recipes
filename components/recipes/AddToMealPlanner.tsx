@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -18,6 +17,8 @@ import type { Recipe } from "../../types/recipe";
 interface Props {
   recipe: Recipe;
   locale: string;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 interface SelectedMeal {
@@ -26,7 +27,6 @@ interface SelectedMeal {
 }
 
 interface PlannerDraft {
-  isOpen: boolean;
   selectedDate: string;
   selectedMeals: SelectedMeal[];
 }
@@ -127,6 +127,8 @@ const mealTypes: MealType[] = [
 export default function AddToMealPlanner({
   recipe,
   locale,
+  isOpen,
+  onOpenChange,
 }: Props) {
   const language =
     locale === "es" || locale === "pt-BR"
@@ -138,7 +140,6 @@ export default function AddToMealPlanner({
   const draftKey =
     `delicious5:planner-draft:${recipe.source}:${recipe.id}`;
 
-  const [isOpen, setIsOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedMeals, setSelectedMeals] =
     useState<SelectedMeal[]>([]);
@@ -168,8 +169,6 @@ export default function AddToMealPlanner({
 
       if (raw) {
         const draft = JSON.parse(raw) as PlannerDraft;
-
-        setIsOpen(draft.isOpen === true);
 
         setSelectedDate(
           typeof draft.selectedDate === "string"
@@ -216,7 +215,6 @@ export default function AddToMealPlanner({
     if (!ready) return;
 
     const draft: PlannerDraft = {
-      isOpen,
       selectedDate,
       selectedMeals,
     };
@@ -231,7 +229,6 @@ export default function AddToMealPlanner({
     }
   }, [
     draftKey,
-    isOpen,
     selectedDate,
     selectedMeals,
     ready,
@@ -385,7 +382,7 @@ export default function AddToMealPlanner({
       <button
         type="button"
         onClick={() => {
-          setIsOpen((current) => !current);
+          onOpenChange(!isOpen);
           setMessage("");
 
           if (!selectedDate) {
@@ -393,6 +390,7 @@ export default function AddToMealPlanner({
           }
         }}
         aria-expanded={isOpen}
+        aria-controls="meal-planner-panel"
         className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[var(--fsm-accent)] px-4 py-2 text-sm font-semibold text-[var(--fsm-accent)] transition-colors hover:bg-[var(--surface-muted)]"
       >
         <span aria-hidden="true">📅</span>
@@ -400,7 +398,7 @@ export default function AddToMealPlanner({
       </button>
 
       {isOpen && (
-        <div className="relative z-20 mt-3 w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-lg sm:absolute sm:right-0 sm:w-[430px]">
+        <div id="meal-planner-panel" className="relative z-20 mt-3 w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-lg sm:absolute sm:right-0 sm:w-[min(430px,calc(100vw-3rem))]">
           <h2 className="text-lg font-bold text-[var(--foreground)]">
             {t.title}
           </h2>
@@ -412,7 +410,7 @@ export default function AddToMealPlanner({
             {t.choose}
           </label>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input
               id="planner-date"
               type="date"
@@ -446,7 +444,7 @@ export default function AddToMealPlanner({
                 {selectedMeals.map((item) => (
                   <div
                     key={item.date}
-                    className="flex items-center gap-2 rounded-xl border border-[var(--border)] p-2"
+                    className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] p-2"
                   >
                     <span className="min-w-0 flex-1 text-xs">
                       {formatDate(
@@ -504,7 +502,7 @@ export default function AddToMealPlanner({
             <button
               type="button"
               onClick={() =>
-                setIsOpen(false)
+                onOpenChange(false)
               }
               className="rounded-full border border-[var(--border)] px-4 py-2 text-sm"
             >
@@ -539,7 +537,7 @@ export default function AddToMealPlanner({
                 {savedMeals.map((meal) => (
                   <div
                     key={meal.id}
-                    className="flex items-center gap-2 rounded-xl border border-[var(--border)] p-2"
+                    className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] p-2"
                   >
                     <span className="min-w-0 flex-1 text-xs">
                       {formatDate(

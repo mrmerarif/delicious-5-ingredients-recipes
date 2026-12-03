@@ -1,4 +1,3 @@
-
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -16,6 +15,8 @@ import AdvertisementPlaceholder from
 
 import { isValidLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getLocalizedRecipeTitles } from "@/lib/recipes/getLocalizedRecipeTitles";
+import { localizeCategory } from "@/lib/i18n/searchVocabulary";
 
 import {
   rankSearch,
@@ -314,7 +315,7 @@ async function RecipeResults({
           <RecipeList locale={locale} recipes={related.map(({ recipe, nameMatched, matchedIngredients, sharedCategory }) => ({
             ...recipe,
             note: [
-              sharedCategory ? `${labels.sameCategory}: ${sharedCategory}` : "",
+              sharedCategory ? `${labels.sameCategory}: ${localizeCategory(sharedCategory, locale)}` : "",
               ingredients.length ? labels.overlap(matchedIngredients, ingredients.length) : "",
               query && !nameMatched ? labels.nameMiss : "",
             ].filter(Boolean).join(" · "),
@@ -346,13 +347,17 @@ async function PopularResults({ locale, limit, excluded }: {
   );
 }
 
-function RecipeList({ locale, recipes }: {
+async function RecipeList({ locale, recipes }: {
   locale: keyof typeof copy;
   recipes: (RecipeSummary & { note?: string })[];
 }) {
+  const localizedRecipes = await getLocalizedRecipeTitles(
+    recipes.map((recipe) => ({ ...recipe, imageAlt: recipe.title })),
+    locale
+  );
   return (
     <ul className="space-y-3">
-      {recipes.map((recipe) => {
+      {localizedRecipes.map((recipe) => {
         const image = mealImage(recipe.image);
 
         return (

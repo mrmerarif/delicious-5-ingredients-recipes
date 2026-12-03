@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -6,6 +5,8 @@ import { useRouter } from "next/navigation";
 
 interface SearchAnotherRecipeProps {
   locale: string;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 const translations = {
@@ -43,6 +44,8 @@ const translations = {
 
 export default function SearchAnotherRecipe({
   locale,
+  isOpen,
+  onOpenChange,
 }: SearchAnotherRecipeProps) {
   const router = useRouter();
 
@@ -53,17 +56,22 @@ export default function SearchAnotherRecipe({
 
   const t = translations[language];
 
-  const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       inputRef.current?.focus();
     }
   }, [isOpen]);
+
+  function closePanel() {
+    onOpenChange(false);
+    buttonRef.current?.focus();
+  }
 
   function handleSearch(
     event: React.FormEvent<HTMLFormElement>
@@ -84,6 +92,8 @@ export default function SearchAnotherRecipe({
       q: searchTerm,
     });
 
+    onOpenChange(false);
+
     router.push(
       `/${language}/search?${params.toString()}`
     );
@@ -92,9 +102,10 @@ export default function SearchAnotherRecipe({
   return (
     <div className="relative w-full sm:w-auto">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => {
-          setIsOpen((current) => !current);
+          onOpenChange(!isOpen);
           setError("");
         }}
         aria-expanded={isOpen}
@@ -108,8 +119,13 @@ export default function SearchAnotherRecipe({
       {isOpen && (
         <section
           id="search-another-recipe-panel"
-          className="relative z-20 mt-3 w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-lg sm:absolute sm:left-1/2 sm:w-[420px] sm:-translate-x-1/2"
+          className="relative z-20 mt-3 w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-lg sm:absolute sm:left-1/2 sm:w-[min(420px,calc(100vw-3rem))] sm:-translate-x-1/2"
           aria-label={t.title}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              closePanel();
+            }
+          }}
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -124,7 +140,7 @@ export default function SearchAnotherRecipe({
 
             <button
               type="button"
-              onClick={() => setIsOpen(false)}
+              onClick={closePanel}
               aria-label={t.close}
               className="rounded-full border border-[var(--border)] px-3 py-1 text-lg text-[var(--foreground)] hover:bg-[var(--surface-muted)]"
             >
