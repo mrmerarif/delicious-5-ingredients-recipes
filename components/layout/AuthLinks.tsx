@@ -56,9 +56,15 @@ export default function AuthLinks({
   if (user) {
     return (
       <div className={`flex items-center gap-2 ${className}`}>
-        <span className="max-w-40 truncate px-2 text-sm text-[var(--header-nav-text)]" title={user.email ?? undefined}>
+        <Link
+          href={`/${locale}/account`}
+          className={`${linkStyle} max-w-48 truncate`}
+          title={user.email ?? undefined}
+          aria-current={pathname === `/${locale}/account` ? "page" : undefined}
+          onClick={onNavigate}
+        >
           {user.displayName || user.email}
-        </span>
+        </Link>
         <form action={signOut}>
           <input type="hidden" name="locale" value={locale} />
           <button type="submit" className={linkStyle} onClick={onNavigate}>
