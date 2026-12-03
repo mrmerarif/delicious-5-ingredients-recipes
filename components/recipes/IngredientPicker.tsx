@@ -2,6 +2,13 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
+
+import { isValidLocale } from "@/lib/i18n/config";
+import {
+  localizeIngredient,
+  matchesIngredient,
+} from "@/lib/i18n/ingredientVocabulary";
 
 interface IngredientPickerProps {
   options: string[];
@@ -28,6 +35,13 @@ export default function IngredientPicker({
   filterValue,
   onFilterChange,
 }: IngredientPickerProps) {
+  const pathname = usePathname();
+  const language = pathname?.split("/")[1] ?? "en";
+
+  const locale = isValidLocale(language)
+    ? language
+    : "en";
+
   const [internalSelected, setInternalSelected] =
     useState(initial);
 
@@ -42,11 +56,16 @@ export default function IngredientPicker({
 
   const visible = [
     ...new Set([...options, ...selected]),
-  ].filter((option) =>
-    option
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase())
-  );
+  ]
+    .filter((option) =>
+      matchesIngredient(option, filter, locale)
+    )
+    .sort((a, b) =>
+      localizeIngredient(a, locale).localeCompare(
+        localizeIngredient(b, locale),
+        locale
+      )
+    );
 
   function toggle(option: string) {
     const next = selected.includes(option)
@@ -93,7 +112,7 @@ export default function IngredientPicker({
             onClick={() => toggle(option)}
             className="rounded-full bg-[var(--button-accent)] px-3 py-1 text-sm"
           >
-            {option}{" "}
+            {localizeIngredient(option, locale)}{" "}
             <span aria-hidden="true">×</span>
             <span className="sr-only">
               {" "}({label} −)
@@ -136,7 +155,7 @@ export default function IngredientPicker({
               onChange={() => toggle(option)}
             />
 
-            {option}
+            {localizeIngredient(option, locale)}
           </label>
         ))}
       </div>

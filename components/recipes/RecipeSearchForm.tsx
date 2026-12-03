@@ -6,6 +6,8 @@ import Form from "next/form";
 import Link from "next/link";
 
 import IngredientPicker from "./IngredientPicker";
+import { isValidLocale } from "@/lib/i18n/config";
+import { localizeCategory } from "@/lib/i18n/searchVocabulary";
 
 const STORAGE_KEY =
   "delicious-recipes:search-draft:v1";
@@ -72,6 +74,12 @@ export default function RecipeSearchForm({
   filtered,
   text,
 }: RecipeSearchFormProps) {
+  const language = path.split("/")[1] ?? "en";
+
+  const locale = isValidLocale(language)
+    ? language
+    : "en";
+
   const [draft, setDraft] = useState<SearchDraft>({
     query,
     ingredients: selected,
@@ -182,6 +190,21 @@ export default function RecipeSearchForm({
     draft.ingredientFilter
   );
 
+  const localizedCategories = [
+    ...new Set(
+      [
+        ...categoryOptions,
+        category,
+        draft.category,
+      ].filter(Boolean)
+    ),
+  ].sort((a, b) =>
+    localizeCategory(a, locale).localeCompare(
+      localizeCategory(b, locale),
+      locale
+    )
+  );
+
   return (
     <Form
       action={path}
@@ -240,20 +263,12 @@ export default function RecipeSearchForm({
             {text.all}
           </option>
 
-          {[
-            ...new Set(
-              [
-                ...categoryOptions,
-                category,
-                draft.category,
-              ].filter(Boolean)
-            ),
-          ].map((option) => (
+          {localizedCategories.map((option) => (
             <option
               key={option}
               value={option}
             >
-              {option}
+              {localizeCategory(option, locale)}
             </option>
           ))}
         </select>
