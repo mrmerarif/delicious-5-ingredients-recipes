@@ -18,7 +18,7 @@ const copy = {
 export default function ShoppingList({ locale, recipeIds, pantryKeys }: {
   locale: Locale;
   recipeIds: string[];
-  pantryKeys?: string[];
+  pantryKeys?: string[] | null;
 }) {
   const [recipes, setRecipes] = useState<RecipeIngredients[] | null>(null);
   const idsKey = JSON.stringify([...new Set(recipeIds)].sort());
@@ -50,6 +50,12 @@ export default function ShoppingList({ locale, recipeIds, pantryKeys }: {
 
   const t = copy[locale];
   const pantryText = pantryCopy[locale];
+  const pantryUnavailable = pantryKeys === null;
+  const requiredLabel = {
+    en: "Recipe requirements",
+    es: "Ingredientes necesarios",
+    "pt-BR": "Ingredientes necessários",
+  }[locale];
   const pantry = new Set(pantryKeys);
   const byId = new Map(recipes?.map((recipe) => [recipe.id, recipe.ingredients]));
   const groups = combineIngredients(recipeIds.flatMap((id) => byId.get(id) ?? []));
@@ -58,6 +64,7 @@ export default function ShoppingList({ locale, recipeIds, pantryKeys }: {
   return (
     <details open className="my-6 rounded-2xl border border-[var(--border-color)] bg-[var(--surface-muted)] p-5">
       <summary className="cursor-pointer text-xl font-bold">{t.title}</summary>
+      {pantryUnavailable && <p role="status" className="mt-3">{pantryText.unavailable}</p>}
       {recipes === null ? <p role="status" className="mt-3">{t.loading}</p> : (
         <>
           {recipes.some((recipe) => recipe.ingredients === null) && <p role="status" className="mt-3">{t.incomplete}</p>}
@@ -70,7 +77,9 @@ export default function ShoppingList({ locale, recipeIds, pantryKeys }: {
               if (!items.length) return null;
               return (
                 <section key={String(onHand)}>
-                  <h3 className="font-semibold">{onHand ? pantryText.onHand : t.needed}</h3>
+                  <h3 className="font-semibold">
+                    {pantryUnavailable ? requiredLabel : onHand ? pantryText.onHand : t.needed}
+                  </h3>
                   <ul className="mt-2 space-y-2">
                     {items.map(({ key, name, totals, separate }) => {
                       const amounts = [

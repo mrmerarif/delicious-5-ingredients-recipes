@@ -5,8 +5,8 @@ import { ingredientIdentity } from "@/lib/recipes/vocabulary";
 export async function getPantryKeys() {
   const user = await getCurrentUser();
   if (!user) return undefined;
-  const rows = await getPantry(user.id).catch(() => undefined);
-  return rows?.map((row) => ingredientIdentity(row.ingredient_name));
+  const rows = await getPantry(user.id).catch(() => null);
+  return rows?.map((row) => ingredientIdentity(row.ingredient_name)) ?? null;
 }
 
 export async function getPantry(userId: string) {

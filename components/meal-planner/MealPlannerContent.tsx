@@ -15,7 +15,7 @@ import {
 } from "../../lib/meal-planner/storage";
 
 interface Props {
-  pantryKeys?: string[];
+  pantryKeys?: string[] | null;
   locale: string;
 }
 

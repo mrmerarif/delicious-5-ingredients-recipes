@@ -16,7 +16,8 @@ import AdvertisementPlaceholder from
 
 import { isValidLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { categoryLabel, ingredientIdentity, resolveCategory, resolveCatalogIngredient, resolveIngredient } from "@/lib/recipes/vocabulary";
+import { categoryLabel, resolveCategory, resolveCatalogIngredient } from "@/lib/recipes/vocabulary";
+import { normalizeIngredient } from "@/lib/recipes/searchByIngredient";
 
 import {
   rankSearch,
@@ -152,20 +153,6 @@ async function SearchContent({
     .flat()
     .flatMap((value) => value.split(","));
 
-  const unique = new Map<string, string>();
-
-  for (const value of inputs) {
-    const name = value.trim().slice(0, 100);
-
-    if (name) {
-      unique.set(ingredientIdentity(name), name);
-    }
-
-    if (unique.size === maxIngredients) {
-      break;
-    }
-  }
-
   const [ingredients, categories] =
     await Promise.allSettled([
       getIngredients(),
@@ -177,9 +164,15 @@ async function SearchContent({
       ? ingredients.value
       : [];
 
-  const selected = [...unique].map(
-    ([, name]) => resolveCatalogIngredient(name, ingredientOptions) ?? resolveIngredient(name)
-  );
+  const unique = new Map<string, string>();
+  for (const value of inputs) {
+    const name = value.trim().slice(0, 100);
+    if (!name) continue;
+    const canonical = resolveCatalogIngredient(name, ingredientOptions) ?? name;
+    unique.set(normalizeIngredient(canonical), canonical);
+    if (unique.size === maxIngredients) break;
+  }
+  const selected = [...unique.values()];
 
   const options = [
     ...new Set([
