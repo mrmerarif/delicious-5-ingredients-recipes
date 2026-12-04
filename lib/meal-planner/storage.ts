@@ -1,9 +1,17 @@
 
+import type { Recipe, RecipeIngredient } from "@/types/recipe";
+
 export type MealType =
   | "breakfast"
   | "lunch"
   | "dinner"
   | "snack";
+
+export interface PlannedIngredient {
+  key: string;
+  ingredient: RecipeIngredient;
+  available: boolean;
+}
 
 export interface PlannedMeal {
   id: string;
@@ -14,6 +22,7 @@ export interface PlannedMeal {
   date: string;
   mealType: MealType;
   addedAt: string;
+  ingredients?: PlannedIngredient[];
 }
 
 export type NewPlannedMeal = Omit<
@@ -25,6 +34,9 @@ const STORAGE_KEY = "delicious5:meal-planner:v1";
 
 export const MEAL_PLANNER_UPDATED =
   "delicious5:meal-planner-updated";
+
+export const RECIPE_INGREDIENTS_UPDATED =
+  "delicious5:ingredients-updated";
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";
@@ -47,6 +59,92 @@ function isMealType(value: unknown): value is MealType {
   );
 }
 
+export function getRecipeIngredientStorageKey(
+  recipe: Pick<Recipe, "id" | "source">
+): string {
+  return `delicious5:recipe:${recipe.source}:${recipe.id}:ingredients`;
+}
+
+export function readRecipeIngredientChecks(
+  recipe: Pick<Recipe, "id" | "source">
+): boolean[] {
+  if (!isBrowser()) return [];
+
+  try {
+    const raw = window.localStorage.getItem(
+      getRecipeIngredientStorageKey(recipe)
+    );
+
+    if (!raw) return [];
+
+    const parsed: unknown = JSON.parse(raw);
+
+    if (
+      Array.isArray(parsed) &&
+      parsed.every(
+        (item) => typeof item === "boolean"
+      )
+    ) {
+      return parsed;
+    }
+
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecipeIngredientChecks(
+  recipe: Pick<Recipe, "id" | "source">,
+  checked: boolean[]
+): void {
+  if (!isBrowser()) return;
+
+  window.localStorage.setItem(
+    getRecipeIngredientStorageKey(recipe),
+    JSON.stringify(checked)
+  );
+
+  window.dispatchEvent(
+    new Event(RECIPE_INGREDIENTS_UPDATED)
+  );
+}
+
+export function createPlannedIngredients(
+  recipe: Recipe
+): PlannedIngredient[] {
+  const checked = readRecipeIngredientChecks(recipe);
+
+  return recipe.ingredients.map(
+    (ingredient, index) => ({
+      key: `${recipe.source}:${recipe.id}:${index}`,
+      ingredient: { ...ingredient },
+      available: checked[index] ?? false,
+    })
+  );
+}
+
+function isPlannedIngredient(
+  value: unknown
+): value is PlannedIngredient {
+  if (
+    typeof value !== "object" ||
+    value === null
+  ) {
+    return false;
+  }
+
+  const item = value as Partial<PlannedIngredient>;
+
+  return (
+    typeof item.key === "string" &&
+    typeof item.available === "boolean" &&
+    typeof item.ingredient === "object" &&
+    item.ingredient !== null &&
+    typeof item.ingredient.name === "string"
+  );
+}
+
 export function getPlannedMeals(): PlannedMeal[] {
   if (!isBrowser()) return [];
 
@@ -61,16 +159,23 @@ export function getPlannedMeals(): PlannedMeal[] {
 
     if (!Array.isArray(parsed)) return [];
 
-    return parsed.filter(
-      (item): item is PlannedMeal =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof item.id === "string" &&
-        typeof item.recipeId === "string" &&
-        typeof item.title === "string" &&
-        typeof item.date === "string" &&
-        isMealType(item.mealType)
-    );
+    return parsed
+      .filter(
+        (item): item is PlannedMeal =>
+          typeof item === "object" &&
+          item !== null &&
+          typeof item.id === "string" &&
+          typeof item.recipeId === "string" &&
+          typeof item.title === "string" &&
+          typeof item.date === "string" &&
+          isMealType(item.mealType)
+      )
+      .map((meal) => ({
+        ...meal,
+        ingredients: Array.isArray(meal.ingredients)
+          ? meal.ingredients.filter(isPlannedIngredient)
+          : undefined,
+      }));
   } catch (error) {
     console.error(
       "Unable to read saved meal plans:",
@@ -99,14 +204,34 @@ function writeMeals(meals: PlannedMeal[]): void {
 export function addPlannedMeal(
   meal: NewPlannedMeal
 ): PlannedMeal {
+  const meals = getPlannedMeals();
+
+  const duplicate = meals.some(
+    (existing) =>
+      existing.recipeId === meal.recipeId &&
+      existing.source === meal.source &&
+      existing.date === meal.date &&
+      existing.mealType === meal.mealType
+  );
+
+  if (duplicate) {
+    throw new Error(
+      "This recipe is already scheduled for that date and meal."
+    );
+  }
+
   const plannedMeal: PlannedMeal = {
     ...meal,
+    ingredients: meal.ingredients?.map((item) => ({
+      ...item,
+      ingredient: { ...item.ingredient },
+    })),
     id: crypto.randomUUID(),
     addedAt: new Date().toISOString(),
   };
 
   writeMeals([
-    ...getPlannedMeals(),
+    ...meals,
     plannedMeal,
   ]);
 
@@ -116,10 +241,14 @@ export function addPlannedMeal(
 export function updatePlannedMeal(
   id: string,
   changes: Partial<
-    Pick<PlannedMeal, "date" | "mealType">
+    Pick<
+      PlannedMeal,
+      "date" | "mealType" | "ingredients"
+    >
   >
 ): PlannedMeal | null {
   const meals = getPlannedMeals();
+
   const existing = meals.find(
     (meal) => meal.id === id
   );
@@ -153,6 +282,37 @@ export function updatePlannedMeal(
   );
 
   return updated;
+}
+
+export function updatePlannedMealIngredient(
+  mealId: string,
+  ingredientKey: string,
+  available: boolean
+): PlannedMeal | null {
+  const meal = getPlannedMeals().find(
+    (item) => item.id === mealId
+  );
+
+  if (!meal?.ingredients) return null;
+
+  if (
+    !meal.ingredients.some(
+      (item) => item.key === ingredientKey
+    )
+  ) {
+    return null;
+  }
+
+  const ingredients = meal.ingredients.map(
+    (item) =>
+      item.key === ingredientKey
+        ? { ...item, available }
+        : item
+  );
+
+  return updatePlannedMeal(mealId, {
+    ingredients,
+  });
 }
 
 export function removePlannedMeal(

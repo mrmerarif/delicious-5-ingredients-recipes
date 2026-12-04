@@ -40,7 +40,8 @@ export default async function SuggestedRecipes({
     const localizedSuggestions =
       await getLocalizedRecipeTitles(
         suggestions,
-        locale
+        locale,
+        true
       );
 
     const recipes: Recipe[] =
