@@ -12,12 +12,20 @@ import AdvertisementPlaceholder from "@/components/shared/AdvertisementPlacehold
 
 import { isValidLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getLocalizedRecipeTitles } from "@/lib/recipes/getLocalizedRecipeTitles";
+
+import {
+  getLocalizedRecipeTitles,
+} from "@/lib/recipes/getLocalizedRecipeTitles";
+
+import {
+  getLocalizedIngredients,
+} from "@/lib/recipes/getLocalizedIngredients";
 
 import {
   categoryLabel,
   resolveCategory,
   resolveCatalogIngredient,
+  searchKey as normalizeSearchText,
 } from "@/lib/recipes/vocabulary";
 
 import {
@@ -32,7 +40,9 @@ import {
   maxIngredients,
 } from "@/lib/recipes/search";
 
-import { getPopularSearchRecipes } from "@/lib/recipes/getPopularSearchRecipes";
+import {
+  getPopularSearchRecipes,
+} from "@/lib/recipes/getPopularSearchRecipes";
 
 const fallbackCopy = {
   en: {
@@ -43,6 +53,7 @@ const fallbackCopy = {
     overlap: (matched: number, total: number) =>
       `Matches ${matched} of ${total} selected ingredients`,
   },
+
   es: {
     sameCategory: "Misma categoría",
     related: "Recetas similares",
@@ -51,6 +62,7 @@ const fallbackCopy = {
     overlap: (matched: number, total: number) =>
       `Coincide con ${matched} de ${total} ingredientes seleccionados`,
   },
+
   "pt-BR": {
     sameCategory: "Mesma categoria",
     related: "Receitas semelhantes",
@@ -80,6 +92,7 @@ const copy = {
     filtersError: "Some filter options could not be loaded.",
     loading: "Loading recipes…",
   },
+
   es: {
     title: "Buscar recetas",
     intro: "Encuentra recetas por nombre, ingredientes o categoría.",
@@ -98,6 +111,7 @@ const copy = {
     filtersError: "No se pudieron cargar algunas opciones.",
     loading: "Cargando recetas…",
   },
+
   "pt-BR": {
     title: "Buscar receitas",
     intro: "Encontre receitas por nome, ingredientes ou categoria.",
@@ -119,7 +133,10 @@ const copy = {
 };
 
 type Props = {
-  params: Promise<{ locale: string }>;
+  params: Promise<{
+    locale: string;
+  }>;
+
   searchParams: Promise<
     Record<string, string | string[] | undefined>
   >;
@@ -156,10 +173,14 @@ async function SearchContent({
   locale: keyof typeof copy;
 }) {
   const text = copy[locale];
+
   const params = await searchParams;
 
+  // Preserve the original recipe name query.
   const query = first(params.q).slice(0, 100);
 
+  // Resolve localized category names to
+  // their original canonical category.
   const category = resolveCategory(
     first(params.category).slice(0, 60)
   );
@@ -168,6 +189,8 @@ async function SearchContent({
     .flat()
     .flatMap((value) => value.split(","));
 
+  // Load the original ingredient catalog
+  // and recipe categories independently.
   const [ingredients, categories] =
     await Promise.allSettled([
       getIngredients(),
@@ -179,6 +202,62 @@ async function SearchContent({
       ? ingredients.value
       : [];
 
+  // Retrieve persistent ingredient translations
+  // through our shared server-side service.
+  //
+  // This is a cache-only operation.
+  // It does not call Google Translation.
+  const localizedCatalog =
+    await getLocalizedIngredients(
+      ingredientOptions,
+      locale
+    );
+
+  // Build an index for resolving exact
+  // translated ingredient names.
+  //
+  // Multiple canonical ingredients can have
+  // the same translated label, so preserve
+  // every matching canonical name.
+  const namesByLocalizedLabel =
+    new Map<string, string[]>();
+
+  for (const ingredient of localizedCatalog) {
+    const key = normalizeSearchText(
+      ingredient.label
+    );
+
+    if (!key) continue;
+
+    const names =
+      namesByLocalizedLabel.get(key) ?? [];
+
+    if (!names.includes(ingredient.name)) {
+      namesByLocalizedLabel.set(
+        key,
+        [...names, ingredient.name]
+      );
+    }
+  }
+
+  function resolveLocalizedIngredient(
+    value: string
+  ): string | undefined {
+    const key = normalizeSearchText(value);
+
+    const matches =
+      namesByLocalizedLabel.get(key) ?? [];
+
+    // Never guess when multiple ingredients
+    // share the same translated label.
+    return matches.length === 1
+      ? matches[0]
+      : undefined;
+  }
+
+  // Preserve canonical ingredient identities,
+  // eliminate duplicates and enforce the
+  // existing five-ingredient search limit.
   const unique = new Map<string, string>();
 
   for (const value of inputs) {
@@ -190,7 +269,9 @@ async function SearchContent({
       resolveCatalogIngredient(
         name,
         ingredientOptions
-      ) ?? name;
+      ) ??
+      resolveLocalizedIngredient(name) ??
+      name;
 
     unique.set(
       normalizeIngredient(canonical),
@@ -211,6 +292,34 @@ async function SearchContent({
     ]),
   ];
 
+  // Include any selected ingredients that
+  // were not present in the current catalog.
+  const catalogNames = new Set(
+    localizedCatalog.map(
+      (ingredient) => ingredient.name
+    )
+  );
+
+  const additionalNames = selected.filter(
+    (name) => !catalogNames.has(name)
+  );
+
+  const additionalTranslations =
+    additionalNames.length > 0
+      ? await getLocalizedIngredients(
+          additionalNames,
+          locale
+        )
+      : [];
+
+  // These are serializable display labels.
+  // The original ingredient names remain
+  // unchanged for searches and form submissions.
+  const localizedIngredients = [
+    ...localizedCatalog,
+    ...additionalTranslations,
+  ];
+
   const categoryOptions =
     categories.status === "fulfilled"
       ? categories.value
@@ -222,6 +331,8 @@ async function SearchContent({
     query || selected.length || category
   );
 
+  // Keep the existing search draft identity
+  // independent of translated display labels.
   const searchKey = JSON.stringify([
     query,
     selected,
@@ -245,6 +356,7 @@ async function SearchContent({
           selected={selected}
           category={category}
           options={options}
+          localizedIngredients={localizedIngredients}
           categoryOptions={categoryOptions}
           limit={maxIngredients}
           searchKey={searchKey}
@@ -307,6 +419,8 @@ async function RecipeResults({
 
   const minimum = 5;
 
+  // Preserve the team's existing search
+  // ranking and fallback functionality.
   const results = await rankSearch(
     query,
     ingredients,
@@ -431,6 +545,7 @@ async function RecipeResults({
                 ...exact.map(
                   (recipe) => recipe.id
                 ),
+
                 ...related.map(
                   ({ recipe }) => recipe.id
                 ),
@@ -490,6 +605,11 @@ async function RecipeList({
     note?: string;
   })[];
 }) {
+  // Reuse the existing persistent recipe
+  // title translation service.
+  //
+  // Keep automatic translation disabled
+  // for search result lists.
   const localizedRecipes =
     await getLocalizedRecipeTitles(
       recipes.map((recipe) => ({
@@ -564,7 +684,9 @@ async function LocalizedSearch({
     notFound();
   }
 
-  const dictionary = await getDictionary(locale);
+  const dictionary =
+    await getDictionary(locale);
+
   const text = copy[locale];
 
   return (

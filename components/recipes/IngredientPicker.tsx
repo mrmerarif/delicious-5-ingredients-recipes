@@ -1,12 +1,13 @@
 
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import {
   ingredientLabel,
   ingredientMatches,
+  searchKey,
 } from "@/lib/recipes/vocabulary";
 
 import {
@@ -19,6 +20,11 @@ import {
   type Locale,
 } from "@/lib/i18n/config";
 
+interface LocalizedIngredient {
+  name: string;
+  label: string;
+}
+
 interface IngredientPickerProps {
   locale?: Locale;
   options: string[];
@@ -27,6 +33,11 @@ interface IngredientPickerProps {
   label: string;
   prompt: string;
   noMatches: string;
+
+  // Optional persistent translations supplied
+  // by the server-side localization service.
+  localizedIngredients?: LocalizedIngredient[];
+
   selectedValues?: string[];
   onSelectionChange?: (values: string[]) => void;
   filterValue?: string;
@@ -41,6 +52,7 @@ export default function IngredientPicker({
   label,
   prompt,
   noMatches,
+  localizedIngredients,
   selectedValues,
   onSelectionChange,
   filterValue,
@@ -67,49 +79,160 @@ export default function IngredientPicker({
   const filter =
     filterValue ?? internalFilter;
 
-  // Use the team's vocabulary first, with our
-  // additional ingredient translations as fallback.
-  function displayIngredient(option: string) {
-    const translated = ingredientLabel(
-      option,
-      locale
-    );
+  // Build a lookup map from persistent
+  // translations supplied by the server.
+  const persistentLabels = useMemo(
+    () =>
+      new Map(
+        (localizedIngredients ?? []).map(
+          (ingredient) => [
+            ingredient.name,
+            ingredient.label,
+          ]
+        )
+      ),
+    [localizedIngredients]
+  );
 
-    if (translated !== option) {
-      return translated;
+  // Preserve canonical ingredient identities.
+  //
+  // Translation priority:
+  // 1. Persistent localized label
+  // 2. Shared team vocabulary
+  // 3. Additional ingredient vocabulary
+  // 4. Original ingredient name
+  const localizedOptions = useMemo(() => {
+    const names = [
+      ...new Set([...options, ...selected]),
+    ];
+
+    return names
+      .map((name) => {
+        const persistent =
+          persistentLabels.get(name)?.trim();
+
+        const shared =
+          ingredientLabel(name, locale);
+
+        const fallback =
+          localizeIngredient(name, locale);
+
+        const translated =
+          persistent && persistent !== name
+            ? persistent
+            : shared !== name
+              ? shared
+              : fallback || name;
+
+        return {
+          name,
+          label: translated,
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.label.localeCompare(
+            b.label,
+            locale
+          ) ||
+          a.name.localeCompare(
+            b.name,
+            locale
+          )
+      );
+  }, [
+    options,
+    selected,
+    persistentLabels,
+    locale,
+  ]);
+
+  const optionsByName = useMemo(
+    () =>
+      new Map(
+        localizedOptions.map((option) => [
+          option.name,
+          option,
+        ])
+      ),
+    [localizedOptions]
+  );
+
+  // Detect identical translated labels
+  // belonging to different ingredients.
+  const labelCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+
+    for (const option of localizedOptions) {
+      const key = searchKey(option.label);
+
+      counts.set(
+        key,
+        (counts.get(key) ?? 0) + 1
+      );
     }
 
-    return localizeIngredient(option, locale);
+    return counts;
+  }, [localizedOptions]);
+
+  function displayIngredient(name: string) {
+    const option = optionsByName.get(name);
+
+    if (!option) {
+      return ingredientLabel(name, locale);
+    }
+
+    const duplicate =
+      (labelCounts.get(
+        searchKey(option.label)
+      ) ?? 0) > 1;
+
+    if (
+      duplicate &&
+      option.label !== option.name
+    ) {
+      return `${option.label} (${option.name})`;
+    }
+
+    return option.label;
   }
 
-  // Search both vocabularies and sort by the
-  // displayed ingredient name in the current language.
-  const visible = [
-    ...new Set([...options, ...selected]),
-  ]
-    .filter(
+  // Search persistent translations, original
+  // ingredient names and both existing
+  // multilingual vocabularies.
+  const visible = useMemo(() => {
+    const term = searchKey(filter);
+
+    if (!term) {
+      return localizedOptions;
+    }
+
+    return localizedOptions.filter(
       (option) =>
+        searchKey(option.label).includes(term) ||
+        searchKey(option.name).includes(term) ||
         ingredientMatches(
-          option,
+          option.name,
           filter,
           locale
         ) ||
         matchesIngredient(
-          option,
+          option.name,
           filter,
           locale
         )
-    )
-    .sort((a, b) =>
-      displayIngredient(a).localeCompare(
-        displayIngredient(b),
-        locale
-      )
     );
+  }, [
+    localizedOptions,
+    filter,
+    locale,
+  ]);
 
   function toggle(option: string) {
     const next = selected.includes(option)
-      ? selected.filter((item) => item !== option)
+      ? selected.filter(
+          (item) => item !== option
+        )
       : selected.length < limit
         ? [...selected, option]
         : selected;
@@ -135,7 +258,8 @@ export default function IngredientPicker({
         {label} ({selected.length}/{limit})
       </legend>
 
-      {/* Preserve canonical ingredient values */}
+      {/* Always submit canonical ingredient
+          values instead of translated labels. */}
       {selected.map((option) => (
         <input
           key={option}
@@ -156,7 +280,9 @@ export default function IngredientPicker({
           >
             {displayIngredient(option)}{" "}
 
-            <span aria-hidden="true">×</span>
+            <span aria-hidden="true">
+              ×
+            </span>
 
             <span className="sr-only">
               {" "}({label} −)
@@ -188,23 +314,30 @@ export default function IngredientPicker({
 
         {visible.map((option) => (
           <label
-            key={option}
+            key={option.name}
             className="flex items-center gap-2 rounded p-2 text-sm hover:bg-[var(--surface-muted)]"
           >
             <input
               type="checkbox"
-              checked={selected.includes(option)}
+              checked={selected.includes(
+                option.name
+              )}
               disabled={
                 selected.length >= limit &&
-                !selected.includes(option)
+                !selected.includes(option.name)
               }
-              onChange={() => toggle(option)}
+              onChange={() =>
+                toggle(option.name)
+              }
             />
 
-            {displayIngredient(option)}
+            <span className="min-w-0 break-words">
+              {displayIngredient(option.name)}
+            </span>
           </label>
         ))}
       </div>
     </fieldset>
   );
 }
+

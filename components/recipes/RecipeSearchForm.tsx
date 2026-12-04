@@ -13,6 +13,11 @@ import type { Locale } from "@/lib/i18n/config";
 const STORAGE_KEY =
   "delicious-recipes:search-draft:v1";
 
+interface LocalizedIngredient {
+  name: string;
+  label: string;
+}
+
 interface SearchDraft {
   query: string;
   ingredients: string[];
@@ -44,6 +49,11 @@ interface RecipeSearchFormProps {
   selected: string[];
   category: string;
   options: string[];
+
+  // Persistent ingredient translations
+  // supplied by the server-side search page.
+  localizedIngredients?: LocalizedIngredient[];
+
   categoryOptions: string[];
   limit: number;
   searchKey: string;
@@ -70,6 +80,7 @@ export default function RecipeSearchForm({
   selected,
   category,
   options,
+  localizedIngredients,
   categoryOptions,
   limit,
   searchKey,
@@ -87,6 +98,9 @@ export default function RecipeSearchForm({
   const [filtersOpen, setFiltersOpen] =
     useState(false);
 
+  // Restore the existing search draft.
+  // Ingredient values remain canonical
+  // regardless of the selected language.
   useEffect(() => {
     const initialDraft: SearchDraft = {
       query,
@@ -263,6 +277,7 @@ export default function RecipeSearchForm({
           }
         >
           {filterLabel}
+
           {activeFilters > 0
             ? ` (${activeFilters})`
             : ""}
@@ -286,9 +301,13 @@ export default function RecipeSearchForm({
           filtersOpen ? "block" : "hidden"
         } space-y-4 lg:block`}
       >
+        {/* Shared multilingual ingredient picker.
+            Display labels are localized, while
+            submitted values remain canonical. */}
         <IngredientPicker
           locale={locale}
           options={options}
+          localizedIngredients={localizedIngredients}
           initial={selected}
           limit={limit}
           label={text.ingredients}

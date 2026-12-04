@@ -1,9 +1,11 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 
 import {
   addPlannedMeal,
+  createPlannedIngredients,
   getPlannedMeals,
   removePlannedMeal,
   updatePlannedMeal,
@@ -52,6 +54,8 @@ const translations = {
     error: "Unable to save changes.",
     remove: "Remove",
     empty: "No meals scheduled for this recipe yet.",
+    ingredientsNote:
+      "Your ingredient checklist will be saved with each scheduled meal.",
   },
   es: {
     button: "Agregar al plan de comidas",
@@ -73,6 +77,8 @@ const translations = {
     error: "No se pudieron guardar los cambios.",
     remove: "Eliminar",
     empty: "Todavía no hay comidas programadas.",
+    ingredientsNote:
+      "Tu lista de ingredientes se guardará con cada comida programada.",
   },
   "pt-BR": {
     button: "Adicionar ao planejamento",
@@ -94,6 +100,8 @@ const translations = {
     error: "Não foi possível salvar as alterações.",
     remove: "Remover",
     empty: "Nenhuma refeição planejada ainda.",
+    ingredientsNote:
+      "Sua lista de ingredientes será salva com cada refeição planejada.",
   },
 } as const;
 
@@ -141,10 +149,13 @@ export default function AddToMealPlanner({
     `delicious5:planner-draft:${recipe.source}:${recipe.id}`;
 
   const [selectedDate, setSelectedDate] = useState("");
+
   const [selectedMeals, setSelectedMeals] =
     useState<SelectedMeal[]>([]);
+
   const [savedMeals, setSavedMeals] =
     useState<PlannedMeal[]>([]);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [ready, setReady] = useState(false);
@@ -158,7 +169,9 @@ export default function AddToMealPlanner({
               meal.recipeId === recipe.id &&
               meal.source === recipe.source
           )
-          .sort((a, b) => a.date.localeCompare(b.date))
+          .sort((a, b) =>
+            a.date.localeCompare(b.date)
+          )
       );
     };
 
@@ -289,6 +302,12 @@ export default function AddToMealPlanner({
 
     try {
       const existing = getPlannedMeals();
+
+      // Read the current recipe checklist at the
+      // moment the user saves the meal.
+      const plannedIngredients =
+        createPlannedIngredients(recipe);
+
       let added = 0;
 
       for (const item of pending) {
@@ -309,6 +328,17 @@ export default function AddToMealPlanner({
           imageUrl: recipe.imageUrl,
           date: item.date,
           mealType: item.mealType,
+
+          // Each scheduled meal receives an
+          // independent ingredient checklist.
+          ingredients: plannedIngredients.map(
+            (ingredient) => ({
+              ...ingredient,
+              ingredient: {
+                ...ingredient.ingredient,
+              },
+            })
+          ),
         });
 
         existing.push(saved);
@@ -318,6 +348,7 @@ export default function AddToMealPlanner({
       setSelectedMeals([]);
       setSelectedDate("");
       setError(false);
+
       setMessage(
         added > 0 ? t.saved : t.duplicate
       );
@@ -398,7 +429,10 @@ export default function AddToMealPlanner({
       </button>
 
       {isOpen && (
-        <div id="meal-planner-panel" className="relative z-20 mt-3 w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-lg sm:absolute sm:right-0 sm:w-[min(430px,calc(100vw-3rem))]">
+        <div
+          id="meal-planner-panel"
+          className="relative z-20 mt-3 w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-lg sm:absolute sm:right-0 sm:w-[min(430px,calc(100vw-3rem))]"
+        >
           <h2 className="text-lg font-bold text-[var(--foreground)]">
             {t.title}
           </h2>
@@ -486,13 +520,20 @@ export default function AddToMealPlanner({
             </section>
           )}
 
+          <p className="mt-4 text-xs leading-relaxed text-[var(--text-muted)]">
+            {t.ingredientsNote}
+          </p>
+
           <div className="mt-4 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={saveMeals}
               disabled={
-                !selectedDate &&
-                selectedMeals.length === 0
+                !ready ||
+                (
+                  !selectedDate &&
+                  selectedMeals.length === 0
+                )
               }
               className="rounded-full bg-[var(--fsm-accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
