@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { signOut } from "@/lib/auth/actions";
 import { authCopy } from "@/lib/auth/copy";
@@ -25,7 +25,11 @@ interface AuthLinksProps {
 const linkStyle =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-medium text-[var(--header-nav-text)] transition-colors duration-200 hover:bg-[var(--header-language-active-bg)] hover:text-[var(--header-language-active-text)]";
 
-export default function AuthLinks({
+export default function AuthLinks(props: AuthLinksProps) {
+  return <Suspense><AuthLinksContent {...props} /></Suspense>;
+}
+
+function AuthLinksContent({
   locale,
   loginLabel,
   signupLabel,
@@ -33,6 +37,8 @@ export default function AuthLinks({
   className = "",
 }: AuthLinksProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const nameRevision = pathname.endsWith("/account") ? searchParams.get("saved") : null;
   // undefined = still loading, null = signed out
   const [user, setUser] = useState<CurrentUser | null | undefined>(undefined);
 
@@ -47,7 +53,7 @@ export default function AuthLinks({
       });
 
     return () => controller.abort();
-  }, [pathname]);
+  }, [pathname, nameRevision]);
 
   if (user === undefined) {
     return <div className={className} aria-hidden="true" />;
@@ -76,9 +82,11 @@ export default function AuthLinks({
   }
 
   // Bring the visitor back to the current page after logging in.
+  const query = searchParams.toString();
+  const returnPath = query ? `${pathname}?${query}` : pathname;
   const next = pathname.endsWith("/login") || pathname.endsWith("/signup")
     ? ""
-    : `?next=${encodeURIComponent(pathname)}`;
+    : `?next=${encodeURIComponent(returnPath)}`;
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>

@@ -15,6 +15,7 @@ import type { Locale } from "../i18n/config";
 import type { Recipe } from "../../types/recipe";
 
 import { getRecipeById } from "./getRecipeById";
+import { getSharedTitleTranslations } from "@/lib/translation/shared-titles";
 
 import {
   getCachedTranslation,
@@ -146,11 +147,17 @@ export async function getLocalizedRecipe(
     return cached;
   }
 
+  const fallback = async () => {
+    const titles = await getSharedTitleTranslations([recipe.title], locale, false);
+    const title = titles.get(recipe.title);
+    return title ? { ...recipe, title, imageAlt: title } : recipe;
+  };
+
   if (
     process.env.ENABLE_AUTOMATIC_RECIPE_TRANSLATION !==
     "true"
   ) {
-    return recipe;
+    return fallback();
   }
 
   try {
@@ -173,6 +180,6 @@ export async function getLocalizedRecipe(
         : "Unknown error"
     );
 
-    return recipe;
+    return fallback();
   }
 }

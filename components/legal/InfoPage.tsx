@@ -27,7 +27,7 @@ async function LocalizedInfoPage({ page, params }: InfoPageProps & { page: InfoP
   return (
     <>
       <Header locale={locale} dictionary={dictionary} />
-      <main id="main-content" className="site-container max-w-3xl space-y-4 py-10 sm:py-14">
+      <main id="main-content" className="site-container max-w-3xl flex-1 space-y-4 py-10 sm:py-14">
         <h1 className="text-3xl font-bold">{content.title}</h1>
         {content.paragraphs.map((paragraph) => (
           <p key={paragraph} className="leading-relaxed text-[var(--text-muted)]">{paragraph}</p>

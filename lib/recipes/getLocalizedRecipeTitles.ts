@@ -6,7 +6,6 @@
 
 import "server-only";
 
-import { cacheLife } from "next/cache";
 
 import type { Locale } from "../i18n/config";
 import type { SuggestedRecipe } from "../../types/recipe";
@@ -21,27 +20,7 @@ import {
   getCachedTranslation,
 } from "../translation/cache";
 
-import {
-  googleTranslationProvider,
-} from "../translation/google";
-
-async function translateTitles(
-  titles: string[],
-  locale: Locale
-): Promise<string[]> {
-  "use cache";
-
-  cacheLife("days");
-
-  const result =
-    await googleTranslationProvider.translate({
-      texts: titles,
-      sourceLocale: "en",
-      targetLocale: locale,
-    });
-
-  return result.texts;
-}
+import { getSharedTitleTranslations } from "../translation/shared-titles";
 
 export async function getLocalizedRecipeTitles<
   T extends Pick<
@@ -97,15 +76,6 @@ export async function getLocalizedRecipeTitles<
     })
   );
 
-  if (
-    process.env.ENABLE_AUTOMATIC_RECIPE_TRANSLATION !==
-    "true"
-  ) {
-    return localizedRecipes.map(
-      (item) => item.recipe
-    );
-  }
-
   const missing = localizedRecipes.filter(
     (item) => !item.translated
   );
@@ -116,48 +86,9 @@ export async function getLocalizedRecipeTitles<
     );
   }
 
-  try {
-    const titles = [
-      ...new Set(
-        missing.map((item) => item.recipe.title)
-      ),
-    ];
-
-    const translatedTitles =
-      await translateTitles(titles, locale);
-
-    const titleMap = new Map(
-      titles.map((title, index) => [
-        title,
-        translatedTitles[index] || title,
-      ])
-    );
-
-    return localizedRecipes.map((item) => {
-      if (item.translated) {
-        return item.recipe;
-      }
-
-      const title =
-        titleMap.get(item.recipe.title) ??
-        item.recipe.title;
-
-      return {
-        ...item.recipe,
-        title,
-        imageAlt: title,
-      };
-    });
-  } catch (error) {
-    console.error(
-      "Unable to translate recipe titles:",
-      error instanceof Error
-        ? error.message
-        : "Unknown error"
-    );
-
-    return localizedRecipes.map(
-      (item) => item.recipe
-    );
-  }
+  const titles = await getSharedTitleTranslations(missing.map(({ recipe }) => recipe.title), locale);
+  return localizedRecipes.map(({ recipe, translated }) => {
+    const title = translated ? undefined : titles.get(recipe.title);
+    return title ? { ...recipe, title, imageAlt: title } : recipe;
+  });
 }

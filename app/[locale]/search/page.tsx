@@ -16,6 +16,7 @@ import AdvertisementPlaceholder from
 
 import { isValidLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getSharedTitleTranslations } from "@/lib/translation/shared-titles";
 import { categoryLabel, resolveCategory, resolveCatalogIngredient } from "@/lib/recipes/vocabulary";
 import { normalizeIngredient } from "@/lib/recipes/searchByIngredient";
 
@@ -289,6 +290,11 @@ async function RecipeResults({
   }
 
   const { exact, related } = results;
+  const titles = await getSharedTitleTranslations(
+    [...exact.map((recipe) => recipe.title), ...related.map(({ recipe }) => recipe.title)],
+    locale,
+  );
+  const localize = (recipe: RecipeSummary) => ({ ...recipe, title: titles.get(recipe.title) ?? recipe.title });
   const remaining = minimum - exact.length - related.length;
   const labels = fallbackCopy[locale];
 
@@ -302,12 +308,12 @@ async function RecipeResults({
             : exact.length === 1 ? "resultado exato" : "resultados exatos"}
         </p>
       )}
-      {exact.length ? <RecipeList locale={locale} recipes={exact} /> : <p role="status">{text.empty}</p>}
+      {exact.length ? <RecipeList locale={locale} recipes={exact.map(localize)} /> : <p role="status">{text.empty}</p>}
       {related.length > 0 && (
         <section aria-labelledby="similar-recipes" className="space-y-3">
           <h3 id="similar-recipes" className="text-xl font-bold">{labels.related}</h3>
           <RecipeList locale={locale} recipes={related.map(({ recipe, nameMatched, matchedIngredients, sharedCategory }) => ({
-            ...recipe,
+            ...localize(recipe),
             note: [
               sharedCategory ? `${labels.sameCategory}: ${categoryLabel(sharedCategory, locale)}` : "",
               ingredients.length ? labels.overlap(matchedIngredients, ingredients.length) : "",
@@ -333,10 +339,13 @@ async function PopularResults({ locale, limit, excluded }: {
 }) {
   const recipes = await getPopularSearchRecipes(new Set(excluded), limit).catch(() => []);
   if (!recipes.length) return null;
+  const titles = await getSharedTitleTranslations(recipes.map((recipe) => recipe.title), locale);
   return (
     <section aria-labelledby="popular-recipes" className="space-y-3">
       <h3 id="popular-recipes" className="text-xl font-bold">{fallbackCopy[locale].popular}</h3>
-      <RecipeList locale={locale} recipes={recipes} />
+      <RecipeList locale={locale} recipes={recipes.map((recipe) => ({
+        ...recipe, title: titles.get(recipe.title) ?? recipe.title,
+      }))} />
     </section>
   );
 }

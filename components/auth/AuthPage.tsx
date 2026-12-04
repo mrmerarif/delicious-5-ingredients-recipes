@@ -6,6 +6,7 @@ import Footer from "@/components/layout/Footer";
 import AuthForm from "@/components/auth/AuthForm";
 import { authCopy } from "@/lib/auth/copy";
 import { getCurrentUser } from "@/lib/auth/session";
+import { safeReturnPath } from "@/lib/auth/return-path";
 import { isValidLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 
@@ -14,20 +15,12 @@ export type AuthPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-/** Only keep `next` if it is a path on this site. */
-function safeNext(value: string | string[] | undefined) {
-  const next = (Array.isArray(value) ? value[0] : value) ?? "";
-  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")
-    ? next.slice(0, 300)
-    : "";
-}
-
 async function AuthContent({ mode, locale, searchParams }: {
   mode: "login" | "signup";
   locale: Locale;
   searchParams: AuthPageProps["searchParams"];
 }) {
-  const next = safeNext((await searchParams).next);
+  const next = safeReturnPath((await searchParams).next);
 
   // Already signed in? Skip the form.
   if (await getCurrentUser()) {
