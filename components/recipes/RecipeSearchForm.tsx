@@ -6,8 +6,9 @@ import Form from "next/form";
 import Link from "next/link";
 
 import IngredientPicker from "./IngredientPicker";
-import { isValidLocale } from "@/lib/i18n/config";
-import { localizeCategory } from "@/lib/i18n/searchVocabulary";
+
+import { categoryLabel } from "@/lib/recipes/vocabulary";
+import type { Locale } from "@/lib/i18n/config";
 
 const STORAGE_KEY =
   "delicious-recipes:search-draft:v1";
@@ -37,6 +38,7 @@ interface SearchFormText {
 }
 
 interface RecipeSearchFormProps {
+  locale: Locale;
   path: string;
   query: string;
   selected: string[];
@@ -62,6 +64,7 @@ function removeSavedDraft() {
 }
 
 export default function RecipeSearchForm({
+  locale,
   path,
   query,
   selected,
@@ -74,18 +77,15 @@ export default function RecipeSearchForm({
   filtered,
   text,
 }: RecipeSearchFormProps) {
-  const language = path.split("/")[1] ?? "en";
-
-  const locale = isValidLocale(language)
-    ? language
-    : "en";
-
   const [draft, setDraft] = useState<SearchDraft>({
     query,
     ingredients: selected,
     category,
     ingredientFilter: "",
   });
+
+  const [filtersOpen, setFiltersOpen] =
+    useState(false);
 
   useEffect(() => {
     const initialDraft: SearchDraft = {
@@ -125,7 +125,9 @@ export default function RecipeSearchForm({
                     (item) =>
                       typeof item === "string"
                   )
-                  .map((item) => item.slice(0, 100))
+                  .map((item) =>
+                    item.slice(0, 100)
+                  )
               ),
             ].slice(0, limit),
 
@@ -190,6 +192,18 @@ export default function RecipeSearchForm({
     draft.ingredientFilter
   );
 
+  const filterLabel = {
+    en: "Filters",
+    es: "Filtros",
+    "pt-BR": "Filtros",
+  }[locale];
+
+  const activeFilters =
+    draft.ingredients.length +
+    Number(Boolean(draft.category));
+
+  // Preserve canonical category values while
+  // sorting their translated display labels.
   const localizedCategories = [
     ...new Set(
       [
@@ -199,8 +213,8 @@ export default function RecipeSearchForm({
       ].filter(Boolean)
     ),
   ].sort((a, b) =>
-    localizeCategory(a, locale).localeCompare(
-      localizeCategory(b, locale),
+    categoryLabel(a, locale).localeCompare(
+      categoryLabel(b, locale),
       locale
     )
   );
@@ -212,6 +226,7 @@ export default function RecipeSearchForm({
       onSubmit={removeSavedDraft}
       className="space-y-5 rounded-[var(--radius-large)] border border-[var(--border-color)] bg-[var(--surface-muted)] p-5"
     >
+      {/* Recipe name search */}
       <label className="block space-y-2 font-semibold">
         <span>{text.name}</span>
 
@@ -229,58 +244,8 @@ export default function RecipeSearchForm({
         />
       </label>
 
-      <IngredientPicker
-        options={options}
-        initial={selected}
-        limit={limit}
-        label={text.ingredients}
-        prompt={text.picker}
-        noMatches={text.noIngredients}
-        selectedValues={draft.ingredients}
-        onSelectionChange={(ingredients) =>
-          updateDraft({ ingredients })
-        }
-        filterValue={draft.ingredientFilter}
-        onFilterChange={(ingredientFilter) =>
-          updateDraft({ ingredientFilter })
-        }
-      />
-
-      <label className="block space-y-2 font-semibold">
-        <span>{text.category}</span>
-
-        <select
-          name="category"
-          value={draft.category}
-          className={inputStyle}
-          onChange={(event) =>
-            updateDraft({
-              category: event.target.value,
-            })
-          }
-        >
-          <option value="">
-            {text.all}
-          </option>
-
-          {localizedCategories.map((option) => (
-            <option
-              key={option}
-              value={option}
-            >
-              {localizeCategory(option, locale)}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {filtersFailed && (
-        <p role="status" className="text-sm">
-          {text.filtersError}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-4">
+      {/* Search and filter controls */}
+      <div className="flex flex-wrap items-center gap-3">
         <button
           className="btn-primary"
           type="submit"
@@ -288,9 +253,24 @@ export default function RecipeSearchForm({
           {text.submit}
         </button>
 
+        <button
+          type="button"
+          className="min-h-11 rounded-lg border border-[var(--border-color)] px-3 lg:hidden"
+          aria-expanded={filtersOpen}
+          aria-controls="recipe-optional-filters"
+          onClick={() =>
+            setFiltersOpen((previous) => !previous)
+          }
+        >
+          {filterLabel}
+          {activeFilters > 0
+            ? ` (${activeFilters})`
+            : ""}
+        </button>
+
         {(filtered || hasDraft) && (
           <Link
-            className="underline"
+            className="inline-flex min-h-11 items-center underline"
             href={path}
             onClick={clearDraft}
           >
@@ -298,6 +278,70 @@ export default function RecipeSearchForm({
           </Link>
         )}
       </div>
+
+      {/* Optional filters: collapsible on mobile */}
+      <div
+        id="recipe-optional-filters"
+        className={`${
+          filtersOpen ? "block" : "hidden"
+        } space-y-4 lg:block`}
+      >
+        <IngredientPicker
+          locale={locale}
+          options={options}
+          initial={selected}
+          limit={limit}
+          label={text.ingredients}
+          prompt={text.picker}
+          noMatches={text.noIngredients}
+          selectedValues={draft.ingredients}
+          onSelectionChange={(ingredients) =>
+            updateDraft({ ingredients })
+          }
+          filterValue={draft.ingredientFilter}
+          onFilterChange={(ingredientFilter) =>
+            updateDraft({ ingredientFilter })
+          }
+        />
+
+        {/* Localized category selection */}
+        <label className="block space-y-2 font-semibold">
+          <span>{text.category}</span>
+
+          <select
+            name="category"
+            value={draft.category}
+            className={inputStyle}
+            onChange={(event) =>
+              updateDraft({
+                category: event.target.value,
+              })
+            }
+          >
+            <option value="">
+              {text.all}
+            </option>
+
+            {localizedCategories.map((option) => (
+              <option
+                key={option}
+                value={option}
+              >
+                {categoryLabel(option, locale)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {filtersFailed && (
+        <p
+          role="status"
+          className="text-sm"
+        >
+          {text.filtersError}
+        </p>
+      )}
     </Form>
   );
 }

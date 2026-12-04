@@ -19,7 +19,7 @@ export default function PantrySearchPicker({ locale, options, limit }: {
       <summary className="cursor-pointer font-semibold">{text.use}</summary>
       <Form action={`/${locale}/search`} scroll={false} className="mt-3 space-y-3">
         <p className="text-sm text-[var(--text-muted)]">{text.choose}</p>
-        <IngredientPicker options={options} initial={[]} limit={limit}
+        <IngredientPicker locale={locale} options={options} initial={[]} limit={limit}
           selectedValues={selected} onSelectionChange={setSelected}
           label={text.title} prompt={text.ingredient} noMatches={text.empty} />
         <button disabled={selected.length === 0} className="btn-primary" type="submit">

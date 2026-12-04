@@ -72,6 +72,7 @@ export default function AuthLinks({
 
   const loginPath = `/${locale}/login`;
   const signupPath = `/${locale}/signup`;
+  const accountPath = `/${locale}/account`;
 
   const isLoginActive =
     pathname === loginPath ||
@@ -80,6 +81,10 @@ export default function AuthLinks({
   const isSignupActive =
     pathname === signupPath ||
     pathname.startsWith(`${signupPath}/`);
+
+  const isAccountActive =
+    pathname === accountPath ||
+    pathname.startsWith(`${accountPath}/`);
 
   const containerStyle = mobile
     ? "flex flex-col items-stretch gap-1"
@@ -99,13 +104,25 @@ export default function AuthLinks({
       <div
         className={`${containerStyle} ${className}`}
       >
-        <span
-          className="max-w-40 truncate px-2 text-sm text-[var(--header-nav-text)]"
+        {/* My Account navigation */}
+        <Link
+          href={accountPath}
+          className={`${getNavigationLinkStyle(
+            isAccountActive,
+            mobile
+          )} ${mobile ? "w-full" : "max-w-48"}`}
           title={user.email ?? undefined}
+          aria-current={
+            isAccountActive ? "page" : undefined
+          }
+          onClick={onNavigate}
         >
-          {user.displayName || user.email}
-        </span>
+          <span className="min-w-0 truncate">
+            {user.displayName || user.email}
+          </span>
+        </Link>
 
+        {/* Sign out */}
         <form
           action={signOut}
           className={mobile ? "w-full" : ""}

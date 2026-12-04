@@ -42,6 +42,8 @@ function extractIngredients(
 
     ingredients.push({
       name,
+      sourceName: name,
+      measurement,
       originalText: [measurement, name]
         .filter(Boolean)
         .join(" "),

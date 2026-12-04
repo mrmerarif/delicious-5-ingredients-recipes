@@ -4,13 +4,23 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 
-import { isValidLocale } from "@/lib/i18n/config";
+import {
+  ingredientLabel,
+  ingredientMatches,
+} from "@/lib/recipes/vocabulary";
+
 import {
   localizeIngredient,
   matchesIngredient,
 } from "@/lib/i18n/ingredientVocabulary";
 
+import {
+  isValidLocale,
+  type Locale,
+} from "@/lib/i18n/config";
+
 interface IngredientPickerProps {
+  locale?: Locale;
   options: string[];
   initial: string[];
   limit: number;
@@ -24,6 +34,7 @@ interface IngredientPickerProps {
 }
 
 export default function IngredientPicker({
+  locale: providedLocale,
   options,
   initial,
   limit,
@@ -36,11 +47,13 @@ export default function IngredientPicker({
   onFilterChange,
 }: IngredientPickerProps) {
   const pathname = usePathname();
-  const language = pathname?.split("/")[1] ?? "en";
 
-  const locale = isValidLocale(language)
-    ? language
-    : "en";
+  const language =
+    pathname?.split("/")[1] ?? "en";
+
+  const locale =
+    providedLocale ??
+    (isValidLocale(language) ? language : "en");
 
   const [internalSelected, setInternalSelected] =
     useState(initial);
@@ -54,15 +67,42 @@ export default function IngredientPicker({
   const filter =
     filterValue ?? internalFilter;
 
+  // Use the team's vocabulary first, with our
+  // additional ingredient translations as fallback.
+  function displayIngredient(option: string) {
+    const translated = ingredientLabel(
+      option,
+      locale
+    );
+
+    if (translated !== option) {
+      return translated;
+    }
+
+    return localizeIngredient(option, locale);
+  }
+
+  // Search both vocabularies and sort by the
+  // displayed ingredient name in the current language.
   const visible = [
     ...new Set([...options, ...selected]),
   ]
-    .filter((option) =>
-      matchesIngredient(option, filter, locale)
+    .filter(
+      (option) =>
+        ingredientMatches(
+          option,
+          filter,
+          locale
+        ) ||
+        matchesIngredient(
+          option,
+          filter,
+          locale
+        )
     )
     .sort((a, b) =>
-      localizeIngredient(a, locale).localeCompare(
-        localizeIngredient(b, locale),
+      displayIngredient(a).localeCompare(
+        displayIngredient(b),
         locale
       )
     );
@@ -95,6 +135,7 @@ export default function IngredientPicker({
         {label} ({selected.length}/{limit})
       </legend>
 
+      {/* Preserve canonical ingredient values */}
       {selected.map((option) => (
         <input
           key={option}
@@ -104,6 +145,7 @@ export default function IngredientPicker({
         />
       ))}
 
+      {/* Selected ingredients */}
       <div className="flex flex-wrap gap-2">
         {selected.map((option) => (
           <button
@@ -112,8 +154,10 @@ export default function IngredientPicker({
             onClick={() => toggle(option)}
             className="rounded-full bg-[var(--button-accent)] px-3 py-1 text-sm"
           >
-            {localizeIngredient(option, locale)}{" "}
+            {displayIngredient(option)}{" "}
+
             <span aria-hidden="true">×</span>
+
             <span className="sr-only">
               {" "}({label} −)
             </span>
@@ -121,6 +165,7 @@ export default function IngredientPicker({
         ))}
       </div>
 
+      {/* Ingredient search */}
       <input
         type="search"
         aria-label={prompt}
@@ -133,6 +178,7 @@ export default function IngredientPicker({
         className="w-full rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-3"
       />
 
+      {/* Available ingredients */}
       <div className="max-h-48 overflow-y-auto rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-2">
         {visible.length === 0 && (
           <p className="p-2 text-sm">
@@ -155,7 +201,7 @@ export default function IngredientPicker({
               onChange={() => toggle(option)}
             />
 
-            {localizeIngredient(option, locale)}
+            {displayIngredient(option)}
           </label>
         ))}
       </div>

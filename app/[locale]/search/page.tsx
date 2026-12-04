@@ -1,3 +1,4 @@
+
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -5,18 +6,24 @@ import { notFound } from "next/navigation";
 
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-
-import RecipeSearchForm from
-  "@/components/recipes/RecipeSearchForm";
+import RecipeSearchForm from "@/components/recipes/RecipeSearchForm";
 import PantrySearch from "@/components/recipes/PantrySearch";
-
-import AdvertisementPlaceholder from
-  "@/components/shared/AdvertisementPlaceholder";
+import AdvertisementPlaceholder from "@/components/shared/AdvertisementPlaceholder";
 
 import { isValidLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocalizedRecipeTitles } from "@/lib/recipes/getLocalizedRecipeTitles";
-import { localizeCategory } from "@/lib/i18n/searchVocabulary";
+
+import {
+  categoryLabel,
+  resolveCategory,
+  resolveCatalogIngredient,
+} from "@/lib/recipes/vocabulary";
+
+import {
+  normalizeIngredient,
+  type RecipeSummary,
+} from "@/lib/recipes/searchByIngredient";
 
 import {
   rankSearch,
@@ -24,30 +31,35 @@ import {
   getIngredients,
   maxIngredients,
 } from "@/lib/recipes/search";
+
 import { getPopularSearchRecipes } from "@/lib/recipes/getPopularSearchRecipes";
-import type { RecipeSummary } from "@/lib/recipes/searchByIngredient";
 
 const fallbackCopy = {
   en: {
     sameCategory: "Same category",
-    related: "Similar recipes", popular: "Popular on this site", nameMiss: "Name filter not matched",
-    overlap: (matched: number, total: number) => `Matches ${matched} of ${total} selected ingredients`,
+    related: "Similar recipes",
+    popular: "Popular on this site",
+    nameMiss: "Name filter not matched",
+    overlap: (matched: number, total: number) =>
+      `Matches ${matched} of ${total} selected ingredients`,
   },
   es: {
     sameCategory: "Misma categoría",
-    related: "Recetas similares", popular: "Populares en este sitio", nameMiss: "No coincide con el nombre buscado",
-    overlap: (matched: number, total: number) => `Coincide con ${matched} de ${total} ingredientes seleccionados`,
+    related: "Recetas similares",
+    popular: "Populares en este sitio",
+    nameMiss: "No coincide con el nombre buscado",
+    overlap: (matched: number, total: number) =>
+      `Coincide con ${matched} de ${total} ingredientes seleccionados`,
   },
   "pt-BR": {
     sameCategory: "Mesma categoria",
-    related: "Receitas semelhantes", popular: "Populares neste site", nameMiss: "Não corresponde ao nome pesquisado",
-    overlap: (matched: number, total: number) => `Corresponde a ${matched} de ${total} ingredientes selecionados`,
+    related: "Receitas semelhantes",
+    popular: "Populares neste site",
+    nameMiss: "Não corresponde ao nome pesquisado",
+    overlap: (matched: number, total: number) =>
+      `Corresponde a ${matched} de ${total} ingredientes selecionados`,
   },
 };
-
-import {
-  normalizeIngredient,
-} from "@/lib/recipes/searchByIngredient";
 
 const copy = {
   en: {
@@ -68,7 +80,6 @@ const copy = {
     filtersError: "Some filter options could not be loaded.",
     loading: "Loading recipes…",
   },
-
   es: {
     title: "Buscar recetas",
     intro: "Encuentra recetas por nombre, ingredientes o categoría.",
@@ -87,7 +98,6 @@ const copy = {
     filtersError: "No se pudieron cargar algunas opciones.",
     loading: "Cargando recetas…",
   },
-
   "pt-BR": {
     title: "Buscar receitas",
     intro: "Encontre receitas por nome, ingredientes ou categoria.",
@@ -110,7 +120,6 @@ const copy = {
 
 type Props = {
   params: Promise<{ locale: string }>;
-
   searchParams: Promise<
     Record<string, string | string[] | undefined>
   >;
@@ -150,25 +159,14 @@ async function SearchContent({
   const params = await searchParams;
 
   const query = first(params.q).slice(0, 100);
-  const category = first(params.category).slice(0, 60);
+
+  const category = resolveCategory(
+    first(params.category).slice(0, 60)
+  );
 
   const inputs = [params.ingredients ?? []]
     .flat()
     .flatMap((value) => value.split(","));
-
-  const unique = new Map<string, string>();
-
-  for (const value of inputs) {
-    const name = value.trim().slice(0, 100);
-
-    if (name) {
-      unique.set(normalizeIngredient(name), name);
-    }
-
-    if (unique.size === maxIngredients) {
-      break;
-    }
-  }
 
   const [ingredients, categories] =
     await Promise.allSettled([
@@ -181,13 +179,30 @@ async function SearchContent({
       ? ingredients.value
       : [];
 
-  const selected = [...unique].map(
-    ([key, name]) =>
-      ingredientOptions.find(
-        (option) =>
-          normalizeIngredient(option) === key
-      ) ?? name
-  );
+  const unique = new Map<string, string>();
+
+  for (const value of inputs) {
+    const name = value.trim().slice(0, 100);
+
+    if (!name) continue;
+
+    const canonical =
+      resolveCatalogIngredient(
+        name,
+        ingredientOptions
+      ) ?? name;
+
+    unique.set(
+      normalizeIngredient(canonical),
+      canonical
+    );
+
+    if (unique.size === maxIngredients) {
+      break;
+    }
+  }
+
+  const selected = [...unique.values()];
 
   const options = [
     ...new Set([
@@ -221,7 +236,9 @@ async function SearchContent({
         <Suspense>
           <PantrySearch locale={locale} />
         </Suspense>
+
         <RecipeSearchForm
+          locale={locale}
           key={searchKey}
           path={path}
           query={query}
@@ -239,9 +256,11 @@ async function SearchContent({
           text={text}
         />
 
-        <AdvertisementPlaceholder
-          locale={locale}
-        />
+        <div className="hidden lg:block">
+          <AdvertisementPlaceholder
+            locale={locale}
+          />
+        </div>
       </div>
 
       {/* Recipe search results */}
@@ -287,11 +306,12 @@ async function RecipeResults({
   const text = copy[locale];
 
   const minimum = 5;
+
   const results = await rankSearch(
     query,
     ingredients,
     category,
-    minimum,
+    minimum
   ).catch(() => null);
 
   if (results === null) {
@@ -303,58 +323,182 @@ async function RecipeResults({
   }
 
   const { exact, related } = results;
-  const remaining = minimum - exact.length - related.length;
+
+  const remaining =
+    minimum - exact.length - related.length;
+
   const labels = fallbackCopy[locale];
 
   return (
     <div className="space-y-6">
-      {exact.length ? <RecipeList locale={locale} recipes={exact} /> : <p role="status">{text.empty}</p>}
+
+      {(query ||
+        ingredients.length > 0 ||
+        category) &&
+        exact.length > 0 && (
+          <p
+            role="status"
+            className="text-sm text-[var(--text-muted)]"
+          >
+            {new Intl.NumberFormat(locale).format(
+              exact.length
+            )}{" "}
+
+            {locale === "en"
+              ? exact.length === 1
+                ? "exact match"
+                : "exact matches"
+              : locale === "es"
+                ? exact.length === 1
+                  ? "coincidencia exacta"
+                  : "coincidencias exactas"
+                : exact.length === 1
+                  ? "resultado exato"
+                  : "resultados exatos"}
+          </p>
+        )}
+
+      {exact.length ? (
+        <RecipeList
+          locale={locale}
+          recipes={exact}
+        />
+      ) : (
+        <p role="status">
+          {text.empty}
+        </p>
+      )}
+
       {related.length > 0 && (
-        <section aria-labelledby="similar-recipes" className="space-y-3">
-          <h3 id="similar-recipes" className="text-xl font-bold">{labels.related}</h3>
-          <RecipeList locale={locale} recipes={related.map(({ recipe, nameMatched, matchedIngredients, sharedCategory }) => ({
-            ...recipe,
-            note: [
-              sharedCategory ? `${labels.sameCategory}: ${localizeCategory(sharedCategory, locale)}` : "",
-              ingredients.length ? labels.overlap(matchedIngredients, ingredients.length) : "",
-              query && !nameMatched ? labels.nameMiss : "",
-            ].filter(Boolean).join(" · "),
-          }))} />
+        <section
+          aria-labelledby="similar-recipes"
+          className="space-y-3"
+        >
+          <h3
+            id="similar-recipes"
+            className="text-xl font-bold"
+          >
+            {labels.related}
+          </h3>
+
+          <RecipeList
+            locale={locale}
+            recipes={related.map(
+              ({
+                recipe,
+                nameMatched,
+                matchedIngredients,
+                sharedCategory,
+              }) => ({
+                ...recipe,
+
+                note: [
+                  sharedCategory
+                    ? `${labels.sameCategory}: ${categoryLabel(
+                        sharedCategory,
+                        locale
+                      )}`
+                    : "",
+
+                  ingredients.length
+                    ? labels.overlap(
+                        matchedIngredients,
+                        ingredients.length
+                      )
+                    : "",
+
+                  query && !nameMatched
+                    ? labels.nameMiss
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              })
+            )}
+          />
         </section>
       )}
-      {remaining > 0 && (query || ingredients.length > 0 || category) && (
-        <Suspense>
-          <PopularResults locale={locale} limit={remaining}
-            excluded={[...exact.map((recipe) => recipe.id), ...related.map(({ recipe }) => recipe.id)]} />
-        </Suspense>
-      )}
+
+      {remaining > 0 &&
+        (query ||
+          ingredients.length > 0 ||
+          category) && (
+          <Suspense>
+            <PopularResults
+              locale={locale}
+              limit={remaining}
+              excluded={[
+                ...exact.map(
+                  (recipe) => recipe.id
+                ),
+                ...related.map(
+                  ({ recipe }) => recipe.id
+                ),
+              ]}
+            />
+          </Suspense>
+        )}
     </div>
   );
 }
 
-async function PopularResults({ locale, limit, excluded }: {
+async function PopularResults({
+  locale,
+  limit,
+  excluded,
+}: {
   locale: keyof typeof copy;
   limit: number;
   excluded: string[];
 }) {
-  const recipes = await getPopularSearchRecipes(new Set(excluded), limit).catch(() => []);
-  if (!recipes.length) return null;
+  const recipes =
+    await getPopularSearchRecipes(
+      new Set(excluded),
+      limit
+    ).catch(() => []);
+
+  if (!recipes.length) {
+    return null;
+  }
+
   return (
-    <section aria-labelledby="popular-recipes" className="space-y-3">
-      <h3 id="popular-recipes" className="text-xl font-bold">{fallbackCopy[locale].popular}</h3>
-      <RecipeList locale={locale} recipes={recipes} />
+    <section
+      aria-labelledby="popular-recipes"
+      className="space-y-3"
+    >
+      <h3
+        id="popular-recipes"
+        className="text-xl font-bold"
+      >
+        {fallbackCopy[locale].popular}
+      </h3>
+
+      <RecipeList
+        locale={locale}
+        recipes={recipes}
+      />
     </section>
   );
 }
 
-async function RecipeList({ locale, recipes }: {
+async function RecipeList({
+  locale,
+  recipes,
+}: {
   locale: keyof typeof copy;
-  recipes: (RecipeSummary & { note?: string })[];
+  recipes: (RecipeSummary & {
+    note?: string;
+  })[];
 }) {
-  const localizedRecipes = await getLocalizedRecipeTitles(
-    recipes.map((recipe) => ({ ...recipe, imageAlt: recipe.title })),
-    locale
-  );
+  const localizedRecipes =
+    await getLocalizedRecipeTitles(
+      recipes.map((recipe) => ({
+        ...recipe,
+        imageAlt: recipe.title,
+      })),
+      locale
+    );
+
   return (
     <ul className="space-y-3">
       {localizedRecipes.map((recipe) => {
@@ -363,7 +507,9 @@ async function RecipeList({ locale, recipes }: {
         return (
           <li key={recipe.id}>
             <Link
-              href={`/${locale}/recipes/${encodeURIComponent(recipe.id)}`}
+              href={`/${locale}/recipes/${encodeURIComponent(
+                recipe.id
+              )}`}
               prefetch={false}
               className="flex items-center gap-4 rounded-[var(--radius-medium)] border border-[var(--border-color)] bg-[var(--surface)] p-3 hover:border-[var(--brand-accent)] sm:gap-5"
             >
@@ -383,8 +529,15 @@ async function RecipeList({ locale, recipes }: {
               )}
 
               <span className="min-w-0 flex-1 break-words">
-                <span className="block text-lg font-semibold">{recipe.title}</span>
-                {recipe.note && <span className="block text-sm text-[var(--text-muted)]">{recipe.note}</span>}
+                <span className="block text-lg font-semibold">
+                  {recipe.title}
+                </span>
+
+                {recipe.note && (
+                  <span className="block text-sm text-[var(--text-muted)]">
+                    {recipe.note}
+                  </span>
+                )}
               </span>
 
               <span

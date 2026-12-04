@@ -1,5 +1,13 @@
 import "server-only";
-import { getUserSupabase } from "@/lib/auth/session";
+import { getCurrentUser, getUserSupabase } from "@/lib/auth/session";
+import { ingredientIdentity } from "@/lib/recipes/vocabulary";
+
+export async function getPantryKeys() {
+  const user = await getCurrentUser();
+  if (!user) return undefined;
+  const rows = await getPantry(user.id).catch(() => null);
+  return rows?.map((row) => ingredientIdentity(row.ingredient_name)) ?? null;
+}
 
 export async function getPantry(userId: string) {
   const client = await getUserSupabase();

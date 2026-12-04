@@ -11,10 +11,18 @@ import { ingredientGroup, pantryCopy } from "@/lib/pantry/copy";
 import { getPantry } from "@/lib/pantry/inventory";
 import { getIngredients } from "@/lib/recipes/search";
 import { normalizeIngredient } from "@/lib/recipes/searchByIngredient";
+import { ingredientLabel } from "@/lib/recipes/vocabulary";
+import { PantryPicker, PantrySubmit } from "@/components/recipes/PantryControls";
 
 type Props = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{ error?: string | string[]; saved?: string | string[] }>;
+};
+
+const feedback = {
+  en: { added: "Ingredient added.", removed: "Ingredient removed.", retry: "Reload pantry", start: "Search for an ingredient above and add it to get started." },
+  es: { added: "Ingrediente añadido.", removed: "Ingrediente eliminado.", retry: "Recargar despensa", start: "Busca un ingrediente arriba y añádelo para empezar." },
+  "pt-BR": { added: "Ingrediente adicionado.", removed: "Ingrediente removido.", retry: "Recarregar despensa", start: "Busque um ingrediente acima e adicione-o para começar." },
 };
 
 async function Inventory({ locale, userId, searchParams }: {
@@ -24,7 +32,8 @@ async function Inventory({ locale, userId, searchParams }: {
 }) {
   const text = pantryCopy[locale];
   const [inventory, catalog] = await Promise.allSettled([getPantry(userId), getIngredients()]);
-  const { error } = await searchParams;
+  const { error, saved } = await searchParams;
+  const status = feedback[locale];
   if (inventory.status === "rejected") return <p role="alert">{text.unavailable}</p>;
 
   const storedKeys = new Set(inventory.value.map((item) => item.ingredient_key));
@@ -35,21 +44,18 @@ async function Inventory({ locale, userId, searchParams }: {
   return (
     <div className="space-y-5">
       {error && <p role="alert">{text.saveError}</p>}
-      {catalog.status === "rejected" ? <p role="status">{text.optionsError}</p> : (
-        <form action={addIngredient.bind(null, locale)} className="flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1 font-semibold">
-            {text.ingredient}
-            <input name="ingredient" list="pantry-catalog" required maxLength={100}
-              className="mt-2 block w-full rounded-lg border border-[var(--border-color)] p-3" />
-          </label>
-          <datalist id="pantry-catalog">
-            {options.map((name) => <option key={name} value={name} />)}
-          </datalist>
-          <button className="btn-primary" type="submit">{text.add}</button>
-        </form>
+      {(saved === "added" || saved === "removed") && <p role="status">{status[saved]}</p>}
+      {catalog.status === "rejected" ? (
+        <p role="status">{text.optionsError}{" "}
+          <Link className="underline" href={`/${locale}/pantry`}>{status.retry}</Link>
+        </p>
+      ) : (
+        <PantryPicker key={storedKeys.size} locale={locale} prompt={text.ingredient} add={text.add}
+          options={options.map((name) => ({ key: normalizeIngredient(name), name }))}
+          action={addIngredient.bind(null, locale)} />
       )}
 
-      {inventory.value.length === 0 ? <p>{text.empty}</p> : (
+      {inventory.value.length === 0 ? <p>{text.empty} {catalog.status === "fulfilled" && status.start}</p> : (
         <div className="grid items-start gap-3 sm:grid-cols-2">
           {text.groups.map((label, index) => {
             const items = inventory.value.filter((item) => ingredientGroup(item.ingredient_name) === index);
@@ -62,10 +68,10 @@ async function Inventory({ locale, userId, searchParams }: {
                     <li key={item.ingredient_key}>
                       <form action={removeIngredient.bind(null, locale)}>
                         <input type="hidden" name="ingredient" value={item.ingredient_key} />
-                        <button type="submit" aria-label={`${text.remove} ${item.ingredient_name}`}
-                          className="min-h-10 rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 text-sm hover:border-[var(--brand-accent)]">
-                          {item.ingredient_name} <span aria-hidden="true">×</span>
-                        </button>
+                        <PantrySubmit locale={locale} label={`${text.remove} ${ingredientLabel(item.ingredient_name, locale)}`}
+                          className="min-h-11 rounded-full border border-[var(--border-color)] bg-[var(--surface)] px-3 text-sm hover:border-[var(--brand-accent)]">
+                          {ingredientLabel(item.ingredient_name, locale)} <span aria-hidden="true">×</span>
+                        </PantrySubmit>
                       </form>
                     </li>
                   ))}

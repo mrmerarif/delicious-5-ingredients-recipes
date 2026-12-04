@@ -1,5 +1,6 @@
 import "server-only";
 import { normalizeIngredient, type RecipeSummary } from "./searchByIngredient";
+import { titleQueries } from "./vocabulary";
 
 type Meal = { idMeal: string; strMeal: string; strMealThumb?: string; strCategory?: string };
 const base = (process.env.RECIPE_API_BASE_URL ?? "https://www.themealdb.com/api/json/v1/1").replace(/\/$/, "");
@@ -48,7 +49,7 @@ export async function rankSearch(query: string, ingredients: string[], category:
   }
 
   const [names, categories, ...ingredientLists] = await Promise.all([
-    query ? meals<Meal>("search", "s", query) : [],
+    query ? findByName(query) : [],
     category ? meals<Meal>("filter", "c", category) : [],
     ...ingredients.map((ingredient) => meals<Meal>("filter", "i", normalizeIngredient(ingredient))),
   ]);
@@ -109,6 +110,13 @@ export async function rankSearch(query: string, ingredients: string[], category:
     .sort((a, b) => Number(b.nameMatched) - Number(a.nameMatched) || b.matchedIngredients - a.matchedIngredients)
     .slice(0, slots);
   return { exact, related };
+}
+
+async function findByName(query: string) {
+  const [original, alias] = titleQueries(query);
+  const requests = [meals<Meal>("search", "s", original)];
+  if (alias) requests.push(meals<Meal>("search", "s", alias).catch(() => []));
+  return (await Promise.all(requests)).flat();
 }
 
 export async function findRecipes(query: string, ingredients: string[], category: string): Promise<RecipeSummary[]> {
