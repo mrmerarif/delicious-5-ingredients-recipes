@@ -72,11 +72,15 @@ For a new per-user table, add `user_id uuid not null references auth.users (id) 
 ## Community and My Account
 
 - `/[locale]/community` explains how the community works in EN/ES/PT. Signed-in users can submit a recipe (1 to 5 ingredients), see their own submissions with a review status, and withdraw pending ones. Submissions are private until reviewed, so there are no unmoderated public posts.
-- `/[locale]/account` lets a signed-in user see their email and member date, change their display name (saved to `public.profiles` and to the auth metadata shown in the header), jump to their pantry, community recipes and meal planner, and sign out. The name in the header links here.
+- `/[locale]/account` lets a signed-in user see their email and member date, update the display name shown in the header, and jump to their pantry, community recipes and meal planner. The display name is saved to `public.profiles`.
 - `/[locale]/privacy`, `/[locale]/terms` and `/[locale]/contact` back the footer links.
 
 ### Setup
 
 Run the migration `20261203000000_create_community_recipes.sql` (`supabase db push`, or paste it into the SQL Editor). It creates `public.community_recipes` with RLS so each user can only read, add and withdraw their own submissions. To approve a recipe, update its `status` to `approved` from the dashboard (service role).
 
-Environment variables used: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (server only, used to update the display name in auth metadata) and `SUPABASE_PUBLISHABLE_KEY` (sign in / sign up). Make sure all three are set in Vercel for Production and Preview.
+Apply `20261203000100_backfill_profiles.sql` to create missing profiles for older accounts. Existing profiles are preserved.
+
+The shared translation cache is defined in `20261203000200_create_shared_translation_cache.sql`. If you already applied the shared-cache SQL in the Dashboard, verify that the table and both reservation functions exist before applying migrations again.
+
+Environment variables used: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (server only) and `SUPABASE_PUBLISHABLE_KEY` (sign in / sign up). Make sure all three are set in Vercel for Production and Preview.

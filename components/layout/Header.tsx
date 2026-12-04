@@ -8,6 +8,8 @@ import { usePathname } from "next/navigation";
 import LanguageSwitcher from "./LanguageSwitcher";
 import AuthLinks from "./AuthLinks";
 
+import { getNavigationLinkStyle } from "./navigationStyles";
+
 import type { Locale } from "../../lib/i18n/config";
 import type { Dictionary } from "../../lib/i18n/dictionaries";
 
@@ -22,10 +24,26 @@ export default function Header({
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
+
   const labels = {
-    en: { main: "Main navigation", mobile: "Mobile navigation", open: "Open menu", close: "Close menu" },
-    es: { main: "Navegación principal", mobile: "Navegación móvil", open: "Abrir menú", close: "Cerrar menú" },
-    "pt-BR": { main: "Navegação principal", mobile: "Navegação móvel", open: "Abrir menu", close: "Fechar menu" },
+    en: {
+      main: "Main navigation",
+      mobile: "Mobile navigation",
+      open: "Open menu",
+      close: "Close menu",
+    },
+    es: {
+      main: "Navegación principal",
+      mobile: "Navegación móvil",
+      open: "Abrir menú",
+      close: "Cerrar menú",
+    },
+    "pt-BR": {
+      main: "Navegação principal",
+      mobile: "Navegação móvel",
+      open: "Abrir menu",
+      close: "Fechar menu",
+    },
   }[locale];
 
   const navigation = [
@@ -56,7 +74,10 @@ export default function Header({
       return pathname === href;
     }
 
-    if (href === `/${locale}/search` && pathname.startsWith(`/${locale}/recipes/`)) {
+    if (
+      href === `/${locale}/search` &&
+      pathname.startsWith(`/${locale}/recipes/`)
+    ) {
       return true;
     }
 
@@ -65,12 +86,6 @@ export default function Header({
       pathname.startsWith(`${href}/`)
     );
   }
-
-  const inactiveLinkStyle =
-    "text-[var(--header-nav-text)] hover:bg-[var(--header-language-active-bg)] hover:text-[var(--header-language-active-text)]";
-
-  const activeLinkStyle =
-    "bg-[var(--header-language-active-bg)] text-[var(--header-language-active-text)]";
 
   return (
     <>
@@ -99,7 +114,7 @@ export default function Header({
         <div className="bg-[var(--header-nav-bg)] shadow-md">
           <div className="site-container flex min-h-20 items-center justify-between gap-4 py-3">
 
-            {/* Logo - moved left on desktop only */}
+            {/* Logo */}
             <Link
               href={`/${locale}`}
               className="flex shrink-0 items-center gap-3 rounded-lg lg:-translate-x-8"
@@ -110,7 +125,7 @@ export default function Header({
                 aria-hidden="true"
                 className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--header-logo-bg)] text-xl text-[var(--header-logo-text)]"
               >
-                🍽
+                {"\u{1F37D}"}
               </span>
 
               <span className="flex flex-col">
@@ -130,18 +145,20 @@ export default function Header({
               aria-label={labels.main}
             >
               {navigation.map((item) => {
-                const isActive = isActiveRoute(item.href);
+                const isActive = isActiveRoute(
+                  item.href
+                );
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-200 ${
+                    aria-current={
+                      isActive ? "page" : undefined
+                    }
+                    className={getNavigationLinkStyle(
                       isActive
-                        ? activeLinkStyle
-                        : inactiveLinkStyle
-                    }`}
+                    )}
                   >
                     {item.label}
                   </Link>
@@ -149,11 +166,15 @@ export default function Header({
               })}
             </nav>
 
-            {/* Desktop sign in / sign out */}
+            {/* Desktop authentication navigation */}
             <AuthLinks
               locale={locale}
-              loginLabel={dictionary.navigation.login}
-              signupLabel={dictionary.navigation.signup}
+              loginLabel={
+                dictionary.navigation.login
+              }
+              signupLabel={
+                dictionary.navigation.signup
+              }
               className="hidden lg:flex"
             />
 
@@ -161,13 +182,20 @@ export default function Header({
             <button
               type="button"
               className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--header-nav-muted)] text-[var(--header-nav-text)] transition-colors hover:bg-[var(--header-language-active-bg)] lg:hidden"
-              onClick={() => setMenuOpen((previous) => !previous)}
+              onClick={() =>
+                setMenuOpen((previous) => !previous)
+              }
               aria-expanded={menuOpen}
               aria-controls="mobile-navigation"
-              aria-label={menuOpen ? labels.close : labels.open}
+              aria-label={
+                menuOpen ? labels.close : labels.open
+              }
             >
-              <span aria-hidden="true" className="text-2xl">
-                {menuOpen ? "×" : "☰"}
+              <span
+                aria-hidden="true"
+                className="text-2xl"
+              >
+                {menuOpen ? "\u00D7" : "\u2630"}
               </span>
             </button>
           </div>
@@ -182,32 +210,44 @@ export default function Header({
           >
             <div className="site-container flex flex-col gap-1 py-3">
               {navigation.map((item) => {
-                const isActive = isActiveRoute(item.href);
+                const isActive = isActiveRoute(
+                  item.href
+                );
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMenuOpen(false)}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex min-h-11 items-center rounded-lg px-4 py-3 text-sm font-medium transition-colors duration-200 ${
-                      isActive
-                        ? activeLinkStyle
-                        : inactiveLinkStyle
-                    }`}
+                    onClick={() =>
+                      setMenuOpen(false)
+                    }
+                    aria-current={
+                      isActive ? "page" : undefined
+                    }
+                    className={getNavigationLinkStyle(
+                      isActive,
+                      true
+                    )}
                   >
                     {item.label}
                   </Link>
                 );
               })}
 
-              {/* Mobile sign in / sign out */}
+              {/* Mobile authentication navigation */}
               <AuthLinks
                 locale={locale}
-                loginLabel={dictionary.navigation.login}
-                signupLabel={dictionary.navigation.signup}
-                onNavigate={() => setMenuOpen(false)}
-                className="mt-2 flex-wrap border-t border-white/20 pt-3"
+                loginLabel={
+                  dictionary.navigation.login
+                }
+                signupLabel={
+                  dictionary.navigation.signup
+                }
+                onNavigate={() =>
+                  setMenuOpen(false)
+                }
+                mobile
+                className="mt-2 border-t border-white/20 pt-3"
               />
             </div>
           </nav>

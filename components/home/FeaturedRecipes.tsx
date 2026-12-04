@@ -1,8 +1,15 @@
+
 import Link from "next/link";
 
 import RecipeCard from "../recipes/RecipeCard";
 
-import { getLocalizedRecipe } from "../../lib/recipes/getLocalizedRecipe";
+import {
+  getRecipeById,
+} from "../../lib/recipes/getRecipeById";
+
+import {
+  getLocalizedRecipeTitles,
+} from "../../lib/recipes/getLocalizedRecipeTitles";
 
 import type { Recipe } from "../../types/recipe";
 import type { Locale } from "../../lib/i18n/config";
@@ -13,19 +20,13 @@ interface FeaturedRecipesProps {
   dictionary: Dictionary;
 }
 
-/**
- * Curated Mediterranean-inspired featured recipes.
- *
- * Keep the same recipe IDs and display order
- * across English, Spanish and Brazilian Portuguese.
- */
 const FEATURED_RECIPE_IDS = [
-  "53011", // Chicken Quinoa Greek Salad
-  "52777", // Mediterranean Pasta Salad
-  "53008", // Stuffed Lamb Tomatoes
-  "53058", // Croatian Bean Stew
-  "52839", // Chilli Prawn Linguine
-  "53255", // Grilled Aubergines with Chickpeas
+  "53011",
+  "52777",
+  "53008",
+  "53058",
+  "52839",
+  "53255",
 ] as const;
 
 export default async function FeaturedRecipes({
@@ -34,25 +35,33 @@ export default async function FeaturedRecipes({
 }: FeaturedRecipesProps) {
   const results = await Promise.allSettled(
     FEATURED_RECIPE_IDS.map((id) =>
-      getLocalizedRecipe(id, locale)
+      getRecipeById(id)
     )
   );
 
-  const recipes: Recipe[] = results.flatMap((result) => {
-    if (
-      result.status !== "fulfilled" ||
-      !result.value
-    ) {
-      return [];
-    }
+  const originalRecipes: Recipe[] =
+    results.flatMap((result) => {
+      if (
+        result.status !== "fulfilled" ||
+        !result.value
+      ) {
+        return [];
+      }
 
-    return [
-      {
-        ...result.value,
-        isFeatured: true,
-      },
-    ];
-  });
+      return [
+        {
+          ...result.value,
+          isFeatured: true,
+        },
+      ];
+    });
+
+  const recipes =
+    await getLocalizedRecipeTitles(
+      originalRecipes,
+      locale,
+      true
+    );
 
   return (
     <section
@@ -88,7 +97,13 @@ export default async function FeaturedRecipes({
             {recipes.map((recipe) => (
               <RecipeCard
                 key={recipe.id}
-                recipe={recipe}
+                recipe={{
+                  ...recipe,
+                  description:
+                    locale === "en"
+                      ? recipe.description
+                      : undefined,
+                }}
                 locale={locale}
                 dictionary={dictionary}
               />

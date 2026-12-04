@@ -1,4 +1,3 @@
-
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,8 +6,7 @@ import Header from "../../../../components/layout/Header";
 import Footer from "../../../../components/layout/Footer";
 
 import RecipeDetails from "../../../../components/recipes/RecipeDetails";
-import AddToMealPlanner from "../../../../components/recipes/AddToMealPlanner";
-import SearchAnotherRecipe from "../../../../components/recipes/SearchAnotherRecipe";
+import RecipeActions from "../../../../components/recipes/RecipeActions";
 import SuggestedRecipes from "../../../../components/recipes/SuggestedRecipes";
 import RecipeVisitTracker from "../../../../components/recipes/RecipeVisitTracker";
 import { getPantryKeys } from "@/lib/pantry/inventory";
@@ -65,37 +63,18 @@ async function RecipeDetailsContent({
         <div className="site-container py-12 lg:py-16">
           {recipe ? (
             <>
-              <RecipeVisitTracker key={recipe.id} recipeId={recipe.id} />
-              <div className="mb-8 grid grid-cols-1 items-start gap-3 sm:grid-cols-3">
-                <div className="flex justify-start">
-                  <Link
-                    href={getLocalizedPath(
-                      locale,
-                      "/search"
-                    )}
-                    className={actionClass}
-                  >
-                    <span aria-hidden="true">
-                      ←
-                    </span>
+              <RecipeVisitTracker
+                key={recipe.id}
+                recipeId={recipe.id}
+              />
 
-                    {dictionary.recipes.viewAll}
-                  </Link>
-                </div>
-
-                <div className="flex justify-start sm:justify-center">
-                  <SearchAnotherRecipe
-                    locale={locale}
-                  />
-                </div>
-
-                <div className="flex justify-start sm:justify-end">
-                  <AddToMealPlanner
-                    recipe={recipe}
-                    locale={locale}
-                  />
-                </div>
-              </div>
+              <RecipeActions
+                recipe={recipe}
+                locale={locale}
+                viewAllLabel={
+                  dictionary.recipes.viewAll
+                }
+              />
 
               <RecipeDetails
                 recipe={recipe}

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import {
   addPlannedMeal,
+  createPlannedIngredients,
   getPlannedMeals,
   removePlannedMeal,
   updatePlannedMeal,
@@ -18,6 +19,8 @@ import type { Recipe } from "../../types/recipe";
 interface Props {
   recipe: Recipe;
   locale: string;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 interface SelectedMeal {
@@ -26,7 +29,6 @@ interface SelectedMeal {
 }
 
 interface PlannerDraft {
-  isOpen: boolean;
   selectedDate: string;
   selectedMeals: SelectedMeal[];
 }
@@ -52,6 +54,8 @@ const translations = {
     error: "Unable to save changes.",
     remove: "Remove",
     empty: "No meals scheduled for this recipe yet.",
+    ingredientsNote:
+      "Your ingredient checklist will be saved with each scheduled meal.",
   },
   es: {
     button: "Agregar al plan de comidas",
@@ -73,6 +77,8 @@ const translations = {
     error: "No se pudieron guardar los cambios.",
     remove: "Eliminar",
     empty: "Todavía no hay comidas programadas.",
+    ingredientsNote:
+      "Tu lista de ingredientes se guardará con cada comida programada.",
   },
   "pt-BR": {
     button: "Adicionar ao planejamento",
@@ -94,6 +100,8 @@ const translations = {
     error: "Não foi possível salvar as alterações.",
     remove: "Remover",
     empty: "Nenhuma refeição planejada ainda.",
+    ingredientsNote:
+      "Sua lista de ingredientes será salva com cada refeição planejada.",
   },
 } as const;
 
@@ -127,6 +135,8 @@ const mealTypes: MealType[] = [
 export default function AddToMealPlanner({
   recipe,
   locale,
+  isOpen,
+  onOpenChange,
 }: Props) {
   const language =
     locale === "es" || locale === "pt-BR"
@@ -138,12 +148,14 @@ export default function AddToMealPlanner({
   const draftKey =
     `delicious5:planner-draft:${recipe.source}:${recipe.id}`;
 
-  const [isOpen, setIsOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
+
   const [selectedMeals, setSelectedMeals] =
     useState<SelectedMeal[]>([]);
+
   const [savedMeals, setSavedMeals] =
     useState<PlannedMeal[]>([]);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
   const [ready, setReady] = useState(false);
@@ -157,7 +169,9 @@ export default function AddToMealPlanner({
               meal.recipeId === recipe.id &&
               meal.source === recipe.source
           )
-          .sort((a, b) => a.date.localeCompare(b.date))
+          .sort((a, b) =>
+            a.date.localeCompare(b.date)
+          )
       );
     };
 
@@ -168,8 +182,6 @@ export default function AddToMealPlanner({
 
       if (raw) {
         const draft = JSON.parse(raw) as PlannerDraft;
-
-        setIsOpen(draft.isOpen === true);
 
         setSelectedDate(
           typeof draft.selectedDate === "string"
@@ -216,7 +228,6 @@ export default function AddToMealPlanner({
     if (!ready) return;
 
     const draft: PlannerDraft = {
-      isOpen,
       selectedDate,
       selectedMeals,
     };
@@ -231,7 +242,6 @@ export default function AddToMealPlanner({
     }
   }, [
     draftKey,
-    isOpen,
     selectedDate,
     selectedMeals,
     ready,
@@ -292,6 +302,12 @@ export default function AddToMealPlanner({
 
     try {
       const existing = getPlannedMeals();
+
+      // Read the current recipe checklist at the
+      // moment the user saves the meal.
+      const plannedIngredients =
+        createPlannedIngredients(recipe);
+
       let added = 0;
 
       for (const item of pending) {
@@ -312,6 +328,17 @@ export default function AddToMealPlanner({
           imageUrl: recipe.imageUrl,
           date: item.date,
           mealType: item.mealType,
+
+          // Each scheduled meal receives an
+          // independent ingredient checklist.
+          ingredients: plannedIngredients.map(
+            (ingredient) => ({
+              ...ingredient,
+              ingredient: {
+                ...ingredient.ingredient,
+              },
+            })
+          ),
         });
 
         existing.push(saved);
@@ -321,6 +348,7 @@ export default function AddToMealPlanner({
       setSelectedMeals([]);
       setSelectedDate("");
       setError(false);
+
       setMessage(
         added > 0 ? t.saved : t.duplicate
       );
@@ -385,7 +413,7 @@ export default function AddToMealPlanner({
       <button
         type="button"
         onClick={() => {
-          setIsOpen((current) => !current);
+          onOpenChange(!isOpen);
           setMessage("");
 
           if (!selectedDate) {
@@ -393,6 +421,7 @@ export default function AddToMealPlanner({
           }
         }}
         aria-expanded={isOpen}
+        aria-controls="meal-planner-panel"
         className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[var(--fsm-accent)] px-4 py-2 text-sm font-semibold text-[var(--fsm-accent)] transition-colors hover:bg-[var(--surface-muted)]"
       >
         <span aria-hidden="true">📅</span>
@@ -400,7 +429,10 @@ export default function AddToMealPlanner({
       </button>
 
       {isOpen && (
-        <div className="relative z-20 mt-3 w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-lg sm:absolute sm:right-0 sm:w-[430px]">
+        <div
+          id="meal-planner-panel"
+          className="relative z-20 mt-3 w-full rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-lg sm:absolute sm:right-0 sm:w-[min(430px,calc(100vw-3rem))]"
+        >
           <h2 className="text-lg font-bold text-[var(--foreground)]">
             {t.title}
           </h2>
@@ -412,7 +444,7 @@ export default function AddToMealPlanner({
             {t.choose}
           </label>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input
               id="planner-date"
               type="date"
@@ -446,7 +478,7 @@ export default function AddToMealPlanner({
                 {selectedMeals.map((item) => (
                   <div
                     key={item.date}
-                    className="flex items-center gap-2 rounded-xl border border-[var(--border)] p-2"
+                    className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] p-2"
                   >
                     <span className="min-w-0 flex-1 text-xs">
                       {formatDate(
@@ -488,13 +520,20 @@ export default function AddToMealPlanner({
             </section>
           )}
 
+          <p className="mt-4 text-xs leading-relaxed text-[var(--text-muted)]">
+            {t.ingredientsNote}
+          </p>
+
           <div className="mt-4 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={saveMeals}
               disabled={
-                !selectedDate &&
-                selectedMeals.length === 0
+                !ready ||
+                (
+                  !selectedDate &&
+                  selectedMeals.length === 0
+                )
               }
               className="rounded-full bg-[var(--fsm-accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
@@ -504,7 +543,7 @@ export default function AddToMealPlanner({
             <button
               type="button"
               onClick={() =>
-                setIsOpen(false)
+                onOpenChange(false)
               }
               className="rounded-full border border-[var(--border)] px-4 py-2 text-sm"
             >
@@ -539,7 +578,7 @@ export default function AddToMealPlanner({
                 {savedMeals.map((meal) => (
                   <div
                     key={meal.id}
-                    className="flex items-center gap-2 rounded-xl border border-[var(--border)] p-2"
+                    className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] p-2"
                   >
                     <span className="min-w-0 flex-1 text-xs">
                       {formatDate(
