@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { updateDisplayName } from "@/lib/account/actions";
+import { getDisplayName } from "@/lib/account/profile";
 import { accountCopy, isAccountError } from "@/lib/account/copy";
 import { signOut } from "@/lib/auth/actions";
 import { authCopy } from "@/lib/auth/copy";
@@ -45,8 +46,7 @@ async function AccountContent({ locale, searchParams }: {
   const { error, saved } = await searchParams;
   const errorCode = first(error);
 
-  const currentName =
-    typeof user.user_metadata?.display_name === "string" ? user.user_metadata.display_name : "";
+  const currentName = await getDisplayName(user) ?? "";
   const memberSince = new Intl.DateTimeFormat(localeLanguageTags[locale], { dateStyle: "long" })
     .format(new Date(user.created_at));
 
@@ -61,7 +61,7 @@ async function AccountContent({ locale, searchParams }: {
       <section aria-labelledby="profile-title" className={cardStyle}>
         <h2 id="profile-title" className="text-2xl font-bold">{text.profileTitle}</h2>
 
-        {first(saved) === "1" && <p role="status" className="mt-4">{text.saved}</p>}
+        {/^(?:1|\d{13})$/.test(first(saved) ?? "") && <p role="status" className="mt-4">{text.saved}</p>}
         {isAccountError(errorCode) && (
           <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
             {text.errors[errorCode]}

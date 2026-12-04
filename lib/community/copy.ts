@@ -41,12 +41,12 @@ export type CommunityCopy = {
 export const communityCopy: Record<Locale, CommunityCopy> = {
   en: {
     title: "Community",
-    intro: "Share your favorite homemade recipes made with 5 ingredients or fewer, and find inspiration from other home cooks.",
+    intro: "Submit a homemade recipe with up to 5 ingredients and track its review status here.",
     howTitle: "How it works",
     steps: [
       { title: "Pick up to 5 ingredients", text: "Simple recipes are easier to cook, share and translate." },
       { title: "Write the steps", text: "Explain how to cook it so anyone can follow along." },
-      { title: "We review it", text: "Our team checks every recipe before it is shared with the community." },
+      { title: "We review it", text: "Our team reviews submissions. You can check the status in My recipes." },
     ],
     guidelinesTitle: "Community guidelines",
     guidelines: [
@@ -57,7 +57,7 @@ export const communityCopy: Record<Locale, CommunityCopy> = {
     signedOutTitle: "Join the community",
     signedOutText: "Sign in or create a free account to submit your recipes and track their review.",
     formTitle: "Submit a recipe",
-    formIntro: "Your recipe will stay private until our team reviews it.",
+    formIntro: "Your submission is visible to you and the review team.",
     recipeTitle: "Recipe name",
     ingredient: (position) => `Ingredient ${position}`,
     ingredientsLegend: "Ingredients",
@@ -81,12 +81,12 @@ export const communityCopy: Record<Locale, CommunityCopy> = {
   },
   es: {
     title: "Comunidad",
-    intro: "Comparte tus recetas caseras favoritas con 5 ingredientes o menos e inspírate con otros cocineros.",
+    intro: "Envía una receta casera con hasta 5 ingredientes y consulta aquí el estado de su revisión.",
     howTitle: "Cómo funciona",
     steps: [
       { title: "Elige hasta 5 ingredientes", text: "Las recetas sencillas son más fáciles de cocinar, compartir y traducir." },
       { title: "Escribe los pasos", text: "Explica cómo prepararla para que cualquiera pueda seguirla." },
-      { title: "La revisamos", text: "Nuestro equipo revisa cada receta antes de compartirla con la comunidad." },
+      { title: "La revisamos", text: "Nuestro equipo revisa las recetas enviadas. Consulta el estado en Mis recetas." },
     ],
     guidelinesTitle: "Normas de la comunidad",
     guidelines: [
@@ -97,7 +97,7 @@ export const communityCopy: Record<Locale, CommunityCopy> = {
     signedOutTitle: "Únete a la comunidad",
     signedOutText: "Inicia sesión o crea una cuenta gratis para enviar tus recetas y seguir su revisión.",
     formTitle: "Enviar una receta",
-    formIntro: "Tu receta será privada hasta que nuestro equipo la revise.",
+    formIntro: "Tu envío es visible para ti y para el equipo de revisión.",
     recipeTitle: "Nombre de la receta",
     ingredient: (position) => `Ingrediente ${position}`,
     ingredientsLegend: "Ingredientes",
@@ -121,12 +121,12 @@ export const communityCopy: Record<Locale, CommunityCopy> = {
   },
   "pt-BR": {
     title: "Comunidade",
-    intro: "Compartilhe suas receitas caseiras favoritas com 5 ingredientes ou menos e inspire-se com outros cozinheiros.",
+    intro: "Envie uma receita caseira com até 5 ingredientes e acompanhe aqui o status da revisão.",
     howTitle: "Como funciona",
     steps: [
       { title: "Escolha até 5 ingredientes", text: "Receitas simples são mais fáceis de cozinhar, compartilhar e traduzir." },
       { title: "Escreva o modo de preparo", text: "Explique como fazer para que qualquer pessoa consiga seguir." },
-      { title: "Nós revisamos", text: "Nossa equipe revisa cada receita antes de compartilhá-la com a comunidade." },
+      { title: "Nós revisamos", text: "Nossa equipe revisa as receitas enviadas. Confira o status em Minhas receitas." },
     ],
     guidelinesTitle: "Regras da comunidade",
     guidelines: [
@@ -137,7 +137,7 @@ export const communityCopy: Record<Locale, CommunityCopy> = {
     signedOutTitle: "Participe da comunidade",
     signedOutText: "Entre ou crie uma conta grátis para enviar suas receitas e acompanhar a revisão.",
     formTitle: "Enviar receita",
-    formIntro: "Sua receita ficará privada até nossa equipe revisá-la.",
+    formIntro: "Seu envio é visível para você e para a equipe de revisão.",
     recipeTitle: "Nome da receita",
     ingredient: (position) => `Ingrediente ${position}`,
     ingredientsLegend: "Ingredientes",

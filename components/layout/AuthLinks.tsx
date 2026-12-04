@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { signOut } from "@/lib/auth/actions";
 import { authCopy } from "@/lib/auth/copy";
@@ -26,7 +26,11 @@ interface AuthLinksProps {
   mobile?: boolean;
 }
 
-export default function AuthLinks({
+export default function AuthLinks(props: AuthLinksProps) {
+  return <Suspense><AuthLinksContent {...props} /></Suspense>;
+}
+
+function AuthLinksContent({
   locale,
   loginLabel,
   signupLabel,
@@ -35,6 +39,8 @@ export default function AuthLinks({
   mobile = false,
 }: AuthLinksProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const nameRevision = pathname === `/${locale}/account` ? searchParams.get("saved") : null;
 
   // undefined = still loading
   // null = signed out
@@ -68,7 +74,7 @@ export default function AuthLinks({
       });
 
     return () => controller.abort();
-  }, [pathname]);
+  }, [pathname, nameRevision]);
 
   const loginPath = `/${locale}/login`;
   const signupPath = `/${locale}/signup`;
@@ -150,10 +156,12 @@ export default function AuthLinks({
 
   // Bring the visitor back to the current page
   // after logging in or creating an account.
+  const query = searchParams.toString();
+  const returnPath = query ? `${pathname}?${query}` : pathname;
   const next =
     isLoginActive || isSignupActive
       ? ""
-      : `?next=${encodeURIComponent(pathname)}`;
+      : `?next=${encodeURIComponent(returnPath)}`;
 
   return (
     <div

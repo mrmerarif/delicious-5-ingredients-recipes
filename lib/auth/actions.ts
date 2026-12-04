@@ -9,6 +9,7 @@ import { createAuthClient } from "@/lib/supabase/auth-client";
 import { ACCESS_TOKEN_COOKIE } from "./cookies";
 import { clearSession, saveSession } from "./session";
 import { minPasswordLength, type AuthErrorCode, type AuthFormState } from "./copy";
+import { safeReturnPath } from "./return-path";
 
 // "use server" files may only export async functions, so constants live in ./copy.
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,15 +17,6 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function text(formData: FormData, name: string) {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";
-}
-
-/** Only allow redirects back to a path on this site. */
-function safeNext(locale: string, value: string) {
-  if (value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\")) {
-    return value;
-  }
-
-  return `/${locale}`;
 }
 
 function fail(error: AuthErrorCode): AuthFormState {
@@ -64,7 +56,7 @@ export async function signIn(
   if (!session) return fail("invalidCredentials");
 
   await saveSession(session);
-  redirect(safeNext(locale, text(formData, "next")));
+  redirect(safeReturnPath(text(formData, "next")) || `/${locale}`);
 }
 
 export async function signUp(
@@ -111,7 +103,7 @@ export async function signUp(
   if (!session) return { message: "checkEmail" };
 
   await saveSession(session);
-  redirect(safeNext(locale, text(formData, "next")));
+  redirect(safeReturnPath(text(formData, "next")) || `/${locale}`);
 }
 
 export async function signOut(formData: FormData) {
