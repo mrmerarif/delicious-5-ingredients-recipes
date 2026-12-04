@@ -1,6 +1,77 @@
 # delicious-5-ingredients-recipes
 CSE 499 Senior Project – A recipe search website that helps users discover meals using one or more ingredients.
 
+## Run the project locally
+
+You need Git, **Node.js 22 or newer**, and npm. From the repository root:
+
+```sh
+npm ci
+```
+
+1. Create `.env.local` from `.env.example`. In PowerShell, run
+   `Copy-Item .env.example .env.local`. On macOS or Linux, run
+   `cp .env.example .env.local`.
+2. For the full app, add the following values from the same Supabase project:
+
+   | Variable | Value |
+   | --- | --- |
+   | `SUPABASE_URL` | The project's API URL |
+   | `SUPABASE_PUBLISHABLE_KEY` | The project's publishable key for sign-up, sign-in, and user-scoped queries |
+   | `SUPABASE_SECRET_KEY` | The project's server-only secret key for visits and translation services |
+
+   Keep real keys in `.env.local`, which Git ignores. The public recipe search
+   uses TheMealDB and can run without Supabase. Sign-in, pantry, Community
+   submissions, visit rankings, and cached translations require Supabase.
+3. For a **new** Supabase project, enable email sign-in and apply the SQL files in
+   [`supabase/migrations/`](supabase/migrations) in filename order. If using an
+   existing team project, check which migrations have been applied before
+   running SQL. The team project has used SQL Editor, so the CLI migration
+   history may differ from the schema already in place.
+4. Start the development server:
+
+   ```sh
+   npm run dev
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000). Try
+   [Recipes](http://localhost:3000/en/search) as a visitor or sign in to use
+   [My Pantry](http://localhost:3000/en/pantry). Restart the server after editing
+   environment variables.
+
+TheMealDB uses its educational test endpoint by default. Set
+`RECIPE_API_BASE_URL` to your team's provider endpoint if needed.
+Automatic Google translation is optional. Leave
+`ENABLE_AUTOMATIC_RECIPE_TRANSLATION=false` for basic setup. To enable it,
+configure `GOOGLE_TRANSLATE_API_KEY`, apply the translation migrations, and set
+the flag to `true`. Existing cached translations can still be used when new
+automatic translations are disabled.
+
+Run `npm run lint` for lint checks. To run the production build locally, run
+`npm run build` followed by `npm start`.
+
+## Search and My Pantry
+
+- **Search:** The [search form](components/recipes/RecipeSearchForm.tsx) places
+  recipe name, selected ingredients, and category in the URL. The server
+  resolves localized selections to TheMealDB's values, and
+  [`rankSearch`](lib/recipes/search.ts) compares results by recipe ID. With one
+  ingredient there is one ingredient list. With several, an exact match must
+  appear in each selected ingredient list and meet any active name and category
+  filters. The results show recipe titles, images when available, and links to
+  details. Related and popular suggestions have their own sections.
+- **My Pantry:** A signed-in user finds ingredients in the TheMealDB catalog
+  through the [pantry picker](components/recipes/PantryControls.tsx). The picker
+  displays localized labels and sends the provider ingredient keys to the
+  [server actions](lib/pantry/actions.ts). The actions validate the selection and
+  add or remove rows in Supabase under the account's user ID. Row-level security
+  protects each user's inventory. Switching languages changes the displayed
+  labels while keeping the same saved ingredients.
+- **Use my pantry:** The [search shortcut](components/recipes/PantrySearch.tsx)
+  reads the inventory from Supabase and submits the saved ingredients through
+  the normal search route. It searches directly for one to five ingredients.
+  For a larger pantry, the user chooses up to five to include.
+
 ## Recipe search coverage
 
 TheMealDB v1 provides separate name, single-ingredient, and category searches.
