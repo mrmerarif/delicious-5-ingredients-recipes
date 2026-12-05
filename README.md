@@ -1,6 +1,8 @@
 # delicious-5-ingredients-recipes
 CSE 499 Senior Project – A recipe search website that helps users discover meals using one or more ingredients.
 
+**[Try the live app](https://delicious-5-ingredients-recipes.vercel.app/)**
+
 ## Run the project locally
 
 You need Git, **Node.js 22 or newer**, and npm. From the repository root:
